@@ -10,6 +10,9 @@ import java.time.Instant
 /**
  * What changed, written by the repository in the same transaction as the change.
  * The Inbox reads these rows; it never derives history from the current state.
+ *
+ * [subject] is the title or name as it read when the change happened, so a task
+ * renamed or deleted later keeps the line it was recorded with.
  */
 @Entity(
     tableName = "activity_events",
@@ -32,7 +35,7 @@ data class ActivityEventEntity(
     val entityType: String,
     val entityId: String,
     val type: ActivityEventType,
-    val summary: String,
+    val subject: String,
     val createdAt: Instant,
     val readAt: Instant? = null,
 )

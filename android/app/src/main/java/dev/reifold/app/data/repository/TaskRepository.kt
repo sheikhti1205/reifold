@@ -1,5 +1,6 @@
 package dev.reifold.app.data.repository
 
+import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 class TaskRepository(
     private val taskDao: TaskDao,
     private val projectDao: ProjectDao,
+    private val activity: ActivityRecorder,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -77,8 +79,16 @@ class TaskRepository(
             createdAt = now,
             updatedAt = now,
         )
-        taskDao.upsert(task)
-        return task
+        return activity.record(
+            type = ActivityEventType.CREATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = project.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.upsert(task)
+            task
+        }
     }
 
     /**
@@ -88,20 +98,69 @@ class TaskRepository(
     suspend fun completeTask(taskId: String, doneStatusId: String) {
         val task = requireTask(taskId)
         val status = requireStatus(task.projectId, doneStatusId)
-        taskDao.completeInStatus(taskId, status.id, clock.instant())
+        activity.record(
+            type = ActivityEventType.COMPLETED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.completeInStatus(taskId, status.id, clock.instant())
+        }
     }
 
     suspend fun reopenTask(taskId: String, startStatusId: String) {
         val task = requireTask(taskId)
         val status = requireStatus(task.projectId, startStatusId)
-        taskDao.reopenInStatus(taskId, status.id, clock.instant())
+        activity.record(
+            type = ActivityEventType.REOPENED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.reopenInStatus(taskId, status.id, clock.instant())
+        }
     }
 
-    suspend fun archiveTask(taskId: String) = taskDao.archive(taskId, clock.instant())
+    suspend fun archiveTask(taskId: String) {
+        val task = requireTask(taskId)
+        activity.record(
+            type = ActivityEventType.ARCHIVED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.archive(taskId, clock.instant())
+        }
+    }
 
-    suspend fun restoreTask(taskId: String) = taskDao.restore(taskId, clock.instant())
+    suspend fun restoreTask(taskId: String) {
+        val task = requireTask(taskId)
+        activity.record(
+            type = ActivityEventType.RESTORED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.restore(taskId, clock.instant())
+        }
+    }
 
-    suspend fun deleteTask(taskId: String) = taskDao.delete(taskId)
+    suspend fun deleteTask(taskId: String) {
+        val task = requireTask(taskId)
+        activity.record(
+            type = ActivityEventType.DELETED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.delete(taskId)
+        }
+    }
 
     private suspend fun requireTask(taskId: String): TaskEntity =
         taskDao.find(taskId) ?: throw IllegalArgumentException("Unknown task")

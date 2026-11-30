@@ -10,7 +10,14 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface ActivityDao {
 
-    @Query("SELECT * FROM activity_events WHERE workspaceId = :workspaceId ORDER BY createdAt DESC")
+    /**
+     * Newest first. Two changes can share a millisecond, so the row itself breaks
+     * the tie and the later write stays on top.
+     */
+    @Query(
+        "SELECT * FROM activity_events WHERE workspaceId = :workspaceId " +
+            "ORDER BY createdAt DESC, rowid DESC",
+    )
     fun observeRecent(workspaceId: String): Flow<List<ActivityEventEntity>>
 
     @Query(

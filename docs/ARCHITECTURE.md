@@ -68,6 +68,16 @@ format without time-zone conversion. A timed deadline also stores
 minutes-from-midnight and a zone identifier. The two are separate types, not one
 nullable timestamp.
 
+### Activity
+
+A change writes one row: the workspace, the kind of record and its id, the type of
+change, the title or name the record had at the time, and when it happened. The
+row is written in the same transaction as the change, so the record and its
+history cannot diverge. The interface picks the verb when it draws the line, so a
+task renamed or deleted later keeps the line it was recorded with, and a change of
+wording needs no migration. Inbox reads these rows; it never rebuilds history from
+current tasks.
+
 ### Saved views
 
 A saved view stores a stable id and name, layout type, a typed filter tree, sort

@@ -72,8 +72,18 @@
     <string name="inbox_title">Inbox</string>
     <string name="inbox_supporting">What changed, newest first.</string>
     <string name="inbox_today">Today</string>
+    <string name="inbox_yesterday">Yesterday</string>
+    <string name="inbox_activity">Activity</string>
+    <string name="inbox_loading">Loading activity</string>
     <string name="inbox_empty_title">No activity yet</string>
-    <string name="inbox_empty_body">Completions, moves and reminders will be listed here as they happen.</string>
+    <string name="inbox_empty_body">Changes to tasks and projects appear here as they happen.</string>
+    <string name="activity_created">Created</string>
+    <string name="activity_updated">Changed</string>
+    <string name="activity_completed">Completed</string>
+    <string name="activity_reopened">Reopened</string>
+    <string name="activity_archived">Archived</string>
+    <string name="activity_restored">Restored</string>
+    <string name="activity_deleted">Deleted</string>
 
     <string name="you_title">You</string>
     <string name="you_appearance">Appearance</string>

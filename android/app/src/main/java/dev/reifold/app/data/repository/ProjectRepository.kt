@@ -1,5 +1,6 @@
 package dev.reifold.app.data.repository
 
+import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.DefaultStatus
 import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.dao.ProjectDao
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 class ProjectRepository(
     private val projectDao: ProjectDao,
     private val taskDao: TaskDao,
+    private val activity: ActivityRecorder,
     private val defaultStatuses: List<DefaultStatus>,
     private val clock: Clock = Clock.systemUTC(),
 ) {
@@ -56,19 +58,69 @@ class ProjectRepository(
                 sortOrder = index,
             )
         }
-        projectDao.create(project, statuses)
+        activity.record(
+            type = ActivityEventType.CREATED,
+            entityType = ActivityRecorder.ENTITY_PROJECT,
+            entityId = projectId,
+            workspaceId = workspaceId,
+            subject = cleanName,
+        ) {
+            projectDao.create(project, statuses)
+        }
         return project
     }
 
     suspend fun renameProject(project: ProjectEntity, name: String) {
-        projectDao.upsert(project.copy(name = validateName(name), updatedAt = clock.instant()))
+        val cleanName = validateName(name)
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_PROJECT,
+            entityId = project.id,
+            workspaceId = project.workspaceId,
+            subject = cleanName,
+        ) {
+            projectDao.upsert(project.copy(name = cleanName, updatedAt = clock.instant()))
+        }
     }
 
-    suspend fun archiveProject(projectId: String) = projectDao.archive(projectId, clock.instant())
+    suspend fun archiveProject(projectId: String) {
+        val project = requireProject(projectId)
+        activity.record(
+            type = ActivityEventType.ARCHIVED,
+            entityType = ActivityRecorder.ENTITY_PROJECT,
+            entityId = project.id,
+            workspaceId = project.workspaceId,
+            subject = project.name,
+        ) {
+            projectDao.archive(projectId, clock.instant())
+        }
+    }
 
-    suspend fun restoreProject(projectId: String) = projectDao.restore(projectId, clock.instant())
+    suspend fun restoreProject(projectId: String) {
+        val project = requireProject(projectId)
+        activity.record(
+            type = ActivityEventType.RESTORED,
+            entityType = ActivityRecorder.ENTITY_PROJECT,
+            entityId = project.id,
+            workspaceId = project.workspaceId,
+            subject = project.name,
+        ) {
+            projectDao.restore(projectId, clock.instant())
+        }
+    }
 
-    suspend fun deleteProject(projectId: String) = projectDao.delete(projectId)
+    suspend fun deleteProject(projectId: String) {
+        val project = requireProject(projectId)
+        activity.record(
+            type = ActivityEventType.DELETED,
+            entityType = ActivityRecorder.ENTITY_PROJECT,
+            entityId = project.id,
+            workspaceId = project.workspaceId,
+            subject = project.name,
+        ) {
+            projectDao.delete(projectId)
+        }
+    }
 
     /**
      * A status that still holds tasks is refused. Moving those tasks is the user's
@@ -92,6 +144,9 @@ class ProjectRepository(
             ),
         )
     }
+
+    private suspend fun requireProject(projectId: String): ProjectEntity =
+        projectDao.find(projectId) ?: throw IllegalArgumentException("Unknown project")
 
     private fun validateName(name: String): String {
         val cleanName = name.trim().takeIf { it.isNotEmpty() }

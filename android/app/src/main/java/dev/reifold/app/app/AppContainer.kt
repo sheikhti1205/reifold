@@ -5,6 +5,9 @@ import dev.reifold.app.R
 import dev.reifold.app.core.model.DefaultStatus
 import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.ReiFoldDatabase
+import dev.reifold.app.data.local.RoomTransactor
+import dev.reifold.app.data.repository.ActivityRecorder
+import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
@@ -24,6 +27,10 @@ class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val database = ReiFoldDatabase.build(applicationContext)
+    private val activityRecorder = ActivityRecorder(
+        activityDao = database.activityDao(),
+        transactor = RoomTransactor(database),
+    )
 
     val workspaceRepository = WorkspaceRepository(
         workspaceDao = database.workspaceDao(),
@@ -33,13 +40,17 @@ class AppContainer(context: Context) {
     val projectRepository = ProjectRepository(
         projectDao = database.projectDao(),
         taskDao = database.taskDao(),
+        activity = activityRecorder,
         defaultStatuses = defaultStatuses(),
     )
 
     val taskRepository = TaskRepository(
         taskDao = database.taskDao(),
         projectDao = database.projectDao(),
+        activity = activityRecorder,
     )
+
+    val activityRepository = ActivityRepository(database.activityDao())
 
     /** Creates the personal workspace before any screen asks for its projects. */
     fun start() {

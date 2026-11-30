@@ -273,6 +273,17 @@ def project_actions(name):
     tap_node(buttons[0])
 
 
+def leave_project():
+    """Step out of a project that its destination restored.
+
+    Work keeps the screen it was left on, so returning to it can land inside a
+    project. The project's Add task control tells the two screens apart.
+    """
+    if find(dump_settled(), "Add task") is not None:
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(1)
+
+
 def launch():
     adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     time.sleep(2)
@@ -364,6 +375,7 @@ def main():
     expect("Nothing needs your attention", "the completed task left Home")
 
     tap_navigation("Work")
+    leave_project()
     expect("1 task", "the project's task count")
     screenshot("13-work-task-count")
 
@@ -376,13 +388,22 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     expect("Nothing is overdue", "back returns to Home")
+
+    tap_navigation("Inbox")
+    expect("Write the brief", "the task in the activity list")
+    expect("Completed", "the completion in the activity list")
+    expect("Launch", "the project in the activity list")
+    expect("Archived", "the archive in the activity list")
+    screenshot("15-inbox")
+
+    tap_navigation("Home")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     if resumed_activity().startswith(PACKAGE):
         raise SystemExit("back did not leave the app from Home")
     print("ok: back returns Home, then leaves the app")
 
-    print("PASS: shell and project checks")
+    print("PASS: shell, project and activity checks")
 
 
 if __name__ == "__main__":

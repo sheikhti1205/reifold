@@ -4,10 +4,14 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.DefaultStatus
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.ReiFoldDatabase
+import dev.reifold.app.data.local.RoomTransactor
+import dev.reifold.app.data.repository.ActivityRecorder
+import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
@@ -38,6 +42,7 @@ class ReiFoldDataTest {
     private lateinit var workspaceRepository: WorkspaceRepository
     private lateinit var projectRepository: ProjectRepository
     private lateinit var taskRepository: TaskRepository
+    private lateinit var activityRepository: ActivityRepository
     private lateinit var workspaceId: String
 
     private val fixedInstant = Instant.parse("2026-12-01T09:00:00Z")
@@ -55,17 +60,25 @@ class ReiFoldDataTest {
             personalWorkspaceName = "Personal",
             clock = clock,
         )
+        val activityRecorder = ActivityRecorder(
+            activityDao = database.activityDao(),
+            transactor = RoomTransactor(database),
+            clock = clock,
+        )
         projectRepository = ProjectRepository(
             projectDao = database.projectDao(),
             taskDao = database.taskDao(),
+            activity = activityRecorder,
             defaultStatuses = DEFAULT_STATUSES,
             clock = clock,
         )
         taskRepository = TaskRepository(
             taskDao = database.taskDao(),
             projectDao = database.projectDao(),
+            activity = activityRecorder,
             clock = clock,
         )
+        activityRepository = ActivityRepository(database.activityDao())
         workspaceId = workspaceRepository.ensurePersonalWorkspace().id
     }
 
@@ -210,6 +223,40 @@ class ReiFoldDataTest {
         assertNull(reopened?.previousStatusId)
         assertEquals(statuses.first().id, reopened?.statusId)
         assertEquals(listOf(task.id), taskRepository.observeOpenTasks().first().map { it.task.id })
+    }
+
+    @Test
+    fun theInboxKeepsTheSubjectOfEachChange() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val task = taskRepository.createTask(project.id, statuses.first().id, "Write the brief")
+        taskRepository.completeTask(task.id, statuses.last().id)
+        projectRepository.archiveProject(project.id)
+
+        val events = activityRepository.observeRecent(workspaceId).first()
+
+        assertEquals(
+            listOf(
+                ActivityEventType.ARCHIVED,
+                ActivityEventType.COMPLETED,
+                ActivityEventType.CREATED,
+                ActivityEventType.CREATED,
+            ),
+            events.map { it.type },
+        )
+        assertEquals(
+            listOf("Launch", "Write the brief", "Write the brief", "Launch"),
+            events.map { it.subject },
+        )
+        assertEquals(
+            listOf(
+                ActivityRecorder.ENTITY_PROJECT,
+                ActivityRecorder.ENTITY_TASK,
+                ActivityRecorder.ENTITY_TASK,
+                ActivityRecorder.ENTITY_PROJECT,
+            ),
+            events.map { it.entityType },
+        )
     }
 
     private companion object {

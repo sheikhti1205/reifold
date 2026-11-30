@@ -17,6 +17,7 @@ local.properties
 .kotlin/
 android/**/build/
 android/build/
+__pycache__/
 
 # Local research captures and private working material
 artifacts/

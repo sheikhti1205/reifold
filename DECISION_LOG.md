@@ -153,3 +153,19 @@ Home and Work open a project over themselves through one navigator. Back closes
 the project and returns to the screen that opened it, before the app-level back
 leaves for Home. Keeping the rule in one place stops the two entry points from
 behaving differently.
+
+## 2026-12-01: Activity keeps the subject, the interface keeps the verb
+
+An activity line stores the title or name the change happened to, captured at the
+time, and the list picks the verb from the string resources when it draws the row.
+A task renamed or deleted later keeps the line it was recorded with, and a change
+of wording needs no data migration. The change and its line are written in one
+transaction, so history cannot disagree with the store. Two changes can share a
+millisecond, so the query breaks the tie with the row itself and the later write
+stays on top.
+
+## 2026-12-01: Inbox rows only read
+
+A row in Inbox says what happened and nothing else. It opens no screen and carries
+no checkbox, because a history line is not the task. Rows become links when there
+is a task detail screen to open.
