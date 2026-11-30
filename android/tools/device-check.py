@@ -86,8 +86,20 @@ def tap_navigation(label):
     time.sleep(1.2)
 
 
-def tap_text(text):
+def reveal(text, attempts=4):
+    """Return a dump that contains the text, scrolling down if needed."""
     tree = dump()
+    for _ in range(attempts):
+        if find(tree, text):
+            return tree
+        adb("shell", "input", "swipe", "540", "650", "540", "350")
+        time.sleep(0.8)
+        tree = dump()
+    return tree
+
+
+def tap_text(text):
+    tree = reveal(text)
     node = find(tree, text)
     if node is None or centre(node) is None:
         raise SystemExit(f"could not find {text!r} to tap")
@@ -97,15 +109,13 @@ def tap_text(text):
 
 
 def checked(text):
-    """Read the selected or checked state of the control that owns this text."""
-    tree = dump()
+    """True when this text belongs to a control that is selected or checked."""
+    tree = reveal(text)
     parents = {child: parent for parent in tree.iter() for child in parent}
     node = find(tree, text)
     while node is not None:
         if node.get("checked") == "true" or node.get("selected") == "true":
             return True
-        if node.get("checked") == "false" or node.get("selected") == "false":
-            return False
         node = parents.get(node)
     return False
 
