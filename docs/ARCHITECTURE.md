@@ -103,10 +103,12 @@ set is List, Board, Table, Grouped, Calendar, Cards and Timeline. The first
 release registers and implements List and Board only. A view type appears in the
 interface only when its renderer and tests exist.
 
-Filters are a validated typed tree: `ALL` or `ANY` of conditions, each with a
-property, an operator that fits that property, and a typed value. Depth and node
-counts are bounded. Filtering, sorting and grouping run over the domain model so
-every renderer agrees on order and counts.
+Filters are validated typed conditions: each has a property, an operator that fits
+that property, and a typed value. The built filter is a flat `ALL` of status,
+priority and deadline conditions, with sets bounded by the project's statuses and
+the five priorities. Grouped `ANY` trees, sorting and grouping are designed for but
+not built. Filtering runs over the domain model so every renderer agrees on order
+and counts.
 
 ## Storage and privacy
 

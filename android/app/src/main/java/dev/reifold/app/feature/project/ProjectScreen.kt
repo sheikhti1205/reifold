@@ -148,17 +148,8 @@ fun ProjectScreen(
                 ) {
                     when {
                         state.loading -> LoadingRow(stringResource(R.string.project_loading))
-                        state.tasks.isEmpty() && state.totalTasks > 0 -> ModuleMessage(
-                            title = stringResource(R.string.view_filter_empty_title),
-                            body = stringResource(R.string.view_filter_empty_body),
-                            action = {
-                                TextButton(
-                                    onClick = { viewModel.setFilter(TaskFilter()) },
-                                    contentPadding = PaddingValues(horizontal = 0.dp),
-                                ) {
-                                    Text(stringResource(R.string.view_filter_clear))
-                                }
-                            },
+                        state.tasks.isEmpty() && state.totalTasks > 0 -> FilteredEmpty(
+                            onClear = { viewModel.setFilter(TaskFilter()) },
                         )
                         state.tasks.isEmpty() -> ModuleMessage(
                             title = stringResource(R.string.project_empty_title),
@@ -180,12 +171,26 @@ fun ProjectScreen(
                 }
 
                 LayoutType.BOARD -> {
-                    SectionHeader(title = tasksTitle, action = moduleActions, detail = filterDetail)
-                    ProjectBoard(
-                        columns = state.columns,
-                        onOpen = openTask,
-                        onToggle = viewModel::toggle,
-                    )
+                    if (state.tasks.isEmpty() && state.totalTasks > 0) {
+                        Module(
+                            title = tasksTitle,
+                            action = moduleActions,
+                            detail = filterDetail,
+                        ) {
+                            FilteredEmpty(onClear = { viewModel.setFilter(TaskFilter()) })
+                        }
+                    } else {
+                        SectionHeader(
+                            title = tasksTitle,
+                            action = moduleActions,
+                            detail = filterDetail,
+                        )
+                        ProjectBoard(
+                            columns = state.columns,
+                            onOpen = openTask,
+                            onToggle = viewModel::toggle,
+                        )
+                    }
                 }
             }
 
@@ -233,4 +238,24 @@ fun ProjectScreen(
             )
         }
     }
+}
+
+/**
+ * A filtered module with nothing left in it. It says the tasks exist and the
+ * filter, not the project, is why they are missing, and offers the way back.
+ */
+@Composable
+private fun FilteredEmpty(onClear: () -> Unit) {
+    ModuleMessage(
+        title = stringResource(R.string.view_filter_empty_title),
+        body = stringResource(R.string.view_filter_empty_body),
+        action = {
+            TextButton(
+                onClick = onClear,
+                contentPadding = PaddingValues(horizontal = 0.dp),
+            ) {
+                Text(stringResource(R.string.view_filter_clear))
+            }
+        },
+    )
 }
