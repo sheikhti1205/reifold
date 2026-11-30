@@ -17,7 +17,7 @@
     <string name="home_overdue_body">Tasks past their due date stay here until you reschedule or finish them.</string>
     <string name="home_today">Today</string>
     <string name="home_empty_title">Nothing needs your attention</string>
-    <string name="home_empty_body">Tasks you add will appear here when they are due, overdue or planned for today.</string>
+    <string name="home_empty_body">Tasks due or planned for today appear here until you finish them.</string>
 
     <string name="work_title">Work</string>
     <string name="work_supporting">Your projects, their statuses and their views.</string>

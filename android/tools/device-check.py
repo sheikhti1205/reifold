@@ -19,9 +19,9 @@ OUT = "device-screens"
 
 DESTINATIONS = [
     ("Work", "No projects yet"),
-    ("My Tasks", "All tasks"),
+    ("My Tasks", "ALL TASKS"),
     ("Inbox", "What changed, newest first."),
-    ("You", "Appearance"),
+    ("You", "APPEARANCE"),
 ]
 
 
