@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reifold workspace backup",
+  "type": "object",
+  "required": ["schema_version", "project", "revision", "tasks", "measurements", "costs", "gate", "history", "preferences"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "project": { "type": "string", "minLength": 1 },
+    "revision": { "type": "integer", "minimum": 0 },
+    "tasks": { "type": "array", "items": { "$ref": "#/$defs/task" } },
+    "measurements": { "$ref": "#/$defs/records" },
+    "costs": { "$ref": "#/$defs/records" },
+    "gate": { "$ref": "#/$defs/records" },
+    "history": { "$ref": "#/$defs/records" },
+    "preferences": {
+      "type": "object",
+      "required": ["theme", "accent", "text", "motion", "layout", "rail"],
+      "properties": {
+        "theme": { "enum": ["system", "light", "dark"] },
+        "accent": { "enum": ["iris", "teal", "amber"] },
+        "text": { "enum": ["standard", "large", "larger"] },
+        "motion": { "enum": ["system", "reduced"] },
+        "layout": { "enum": ["board", "list"] },
+        "rail": { "enum": ["expanded", "collapsed"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "records": { "type": "array", "items": { "type": "object" } },
+    "task": {
+      "type": "object",
+      "required": ["id", "title", "status", "workstream", "history"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "^\\S+$" },
+        "title": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["progress", "todo", "blocked", "deferred", "done"] },
+        "workstream": { "type": "string", "minLength": 1 },
+        "category": { "type": "string" },
+        "subcategory": { "type": "string" },
+        "description": { "type": "string" },
+        "done_so_far": { "type": "string" },
+        "remaining": { "type": "string" },
+        "next_action": { "type": "string" },
+        "blocker": { "type": "string" },
+        "reason": { "type": "string" },
+        "evidence": { "type": "string" },
+        "depends_on": { "type": "string" },
+        "priority": { "type": "string" },
+        "size": { "type": "string" },
+        "area": { "type": "string" },
+        "when": { "type": "string" },
+        "archived": { "type": "boolean" },
+        "history": { "$ref": "#/$defs/records" }
+      }
+    }
+  }
+}
