@@ -2,10 +2,11 @@
 """Prove the workbench on a real emulator.
 
 Checks launch, every top-level destination, creating a project, adding a task due
-today, the task appearing on Home, opening it, completing it from its own screen,
-the project's task count, and archiving the project. It also checks back behaviour
-and that the theme and accent survive a process restart. Screenshots are written
-to device-screens so the run can be reviewed.
+today, the task appearing on Home, opening it, archiving it out of every list,
+restoring it from its project, completing it from its own screen, the project's
+task count, and archiving the project. It also checks back behaviour and that the
+theme and accent survive a process restart. Screenshots are written to
+device-screens so the run can be reviewed.
 """
 
 import os
@@ -368,12 +369,40 @@ def main():
     expect("DETAILS", "the task's own screen")
     expect("Launch", "the task's project on its screen")
     expect("Backlog", "the task's status on its screen")
+    expect("Archive task", "the task's archive action")
     screenshot("12-task-detail")
 
+    tap_text("Archive task")
+    tap_text("Archive")
+    expect("Restore task", "the archived task's restore action")
+    screenshot("13-task-archived")
+
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    expect("Nothing needs your attention", "the archived task left Home")
+
+    tap_navigation("Work")
+    expect("ARCHIVED", "the project's archived module")
+    expect("Write the brief", "the archived task in its project")
+    screenshot("14-project-archived")
+
+    tap_text("Write the brief")
+    expect("Restore task", "the archived task's own screen")
+    tap_text("Restore task")
+    expect("Archive task", "the restored task's archive action")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    expect("Backlog", "the restored task back in its project")
+    screenshot("15-project-restored")
+
+    tap_navigation("Home")
+    expect("Write the brief", "the restored task on Home")
+    tap_text("Write the brief")
+    expect("DETAILS", "the task screen again")
     tap_text("Backlog")
     tap_text("Done")
     expect("Done", "the task completed from its screen")
-    screenshot("13-task-done")
+    screenshot("16-task-done")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
@@ -382,13 +411,13 @@ def main():
     tap_navigation("Work")
     leave_project()
     expect("1 task", "the project's task count")
-    screenshot("14-work-task-count")
+    screenshot("17-work-task-count")
 
     project_actions("Launch")
     tap_text("Archive project")
     expect("No projects yet", "archived project left the active list")
     expect_revealed("Launch", "the archived project")
-    screenshot("15-work-archived")
+    screenshot("18-work-archived")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
@@ -397,9 +426,10 @@ def main():
     tap_navigation("Inbox")
     expect("Write the brief", "the task in the activity list")
     expect("Completed", "the completion in the activity list")
+    expect("Restored", "the restore in the activity list")
     expect("Launch", "the project in the activity list")
     expect("Archived", "the archive in the activity list")
-    screenshot("16-inbox")
+    screenshot("19-inbox")
 
     tap_navigation("Home")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")

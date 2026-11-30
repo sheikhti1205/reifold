@@ -47,7 +47,7 @@ class TaskViewModel(
             get() = statuses.firstOrNull { it.id == task?.statusId }?.name.orEmpty()
     }
 
-    enum class Message { UpdateFailed }
+    enum class Message { UpdateFailed, ArchiveFailed, RestoreFailed }
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -88,18 +88,31 @@ class TaskViewModel(
 
     fun setDueDate(dueDate: LocalDate?) = update { taskRepository.setDueDate(taskId, dueDate) }
 
+    fun setArchived(archived: Boolean) = update(
+        failure = if (archived) Message.ArchiveFailed else Message.RestoreFailed,
+    ) {
+        if (archived) {
+            taskRepository.archiveTask(taskId)
+        } else {
+            taskRepository.restoreTask(taskId)
+        }
+    }
+
     fun messageShown() {
         messages.value = null
     }
 
-    private fun update(change: suspend () -> Unit) {
+    private fun update(
+        failure: Message = Message.UpdateFailed,
+        change: suspend () -> Unit,
+    ) {
         viewModelScope.launch {
             try {
                 change()
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                messages.value = Message.UpdateFailed
+                messages.value = failure
             }
         }
     }

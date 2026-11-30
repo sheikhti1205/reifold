@@ -265,6 +265,47 @@ class ReiFoldDataTest {
     }
 
     @Test
+    fun archivingATaskIsReversible() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        val today = LocalDate.of(2026, 12, 1)
+        val task = taskRepository.createTask(
+            projectId = project.id,
+            statusId = status.id,
+            title = "File the brief",
+            dueDate = today,
+        )
+
+        taskRepository.archiveTask(task.id)
+
+        assertTrue(taskRepository.observeTasks(project.id).first().isEmpty())
+        assertTrue(taskRepository.observeOpenTasks().first().isEmpty())
+        assertTrue(taskRepository.observeForDay(today).first().isEmpty())
+        assertEquals(
+            listOf(task.id),
+            taskRepository.observeArchivedTasks(project.id).first().map { it.id },
+        )
+
+        taskRepository.restoreTask(task.id)
+
+        assertEquals(
+            listOf(task.id),
+            taskRepository.observeTasks(project.id).first().map { it.id },
+        )
+        assertTrue(taskRepository.observeArchivedTasks(project.id).first().isEmpty())
+
+        val events = activityRepository.observeRecent(workspaceId).first()
+        assertEquals(
+            listOf(ActivityEventType.RESTORED, ActivityEventType.ARCHIVED),
+            events.take(2).map { it.type },
+        )
+        assertEquals(
+            listOf("File the brief", "File the brief"),
+            events.take(2).map { it.subject },
+        )
+    }
+
+    @Test
     fun theInboxKeepsTheSubjectOfEachChange() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()

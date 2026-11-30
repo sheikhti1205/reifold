@@ -16,6 +16,12 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE projectId = :projectId AND archivedAt IS NULL ORDER BY sortKey")
     fun observeByProject(projectId: String): Flow<List<TaskEntity>>
 
+    @Query(
+        "SELECT * FROM tasks WHERE projectId = :projectId AND archivedAt IS NOT NULL " +
+            "ORDER BY archivedAt DESC, rowid DESC",
+    )
+    fun observeArchivedByProject(projectId: String): Flow<List<TaskEntity>>
+
     @Query("SELECT * FROM tasks WHERE archivedAt IS NULL ORDER BY sortKey")
     fun observeActive(): Flow<List<TaskEntity>>
 

@@ -42,6 +42,7 @@ class ProjectViewModel(
         val loading: Boolean = true,
         val name: String = "",
         val tasks: List<TaskRow> = emptyList(),
+        val archived: List<TaskRow> = emptyList(),
         val canAddTask: Boolean = false,
     )
 
@@ -57,13 +58,17 @@ class ProjectViewModel(
     val state: StateFlow<UiState> = combine(
         projectRepository.observeProject(projectId),
         taskRepository.observeTasks(projectId),
+        taskRepository.observeArchivedTasks(projectId),
         statuses,
-    ) { project, tasks, statusList ->
+    ) { project, tasks, archivedTasks, statusList ->
         val names = statusList.associate { it.id to it.name }
         UiState(
             loading = false,
             name = project?.name.orEmpty(),
             tasks = tasks.map { task ->
+                TaskRow(task = task, statusName = names[task.statusId].orEmpty())
+            },
+            archived = archivedTasks.map { task ->
                 TaskRow(task = task, statusName = names[task.statusId].orEmpty())
             },
             canAddTask = statusList.isNotEmpty(),

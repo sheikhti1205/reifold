@@ -12,8 +12,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.ActionRow
 import dev.reifold.app.core.design.components.Choice
 import dev.reifold.app.core.design.components.ChoiceRow
+import dev.reifold.app.core.design.components.ConfirmDialog
 import dev.reifold.app.core.design.components.DueDateDialog
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
@@ -50,8 +52,10 @@ fun TaskDetailScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var noting by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var confirmingArchive by rememberSaveable { mutableStateOf(false) }
 
     val task = state.task
+    val archived = task?.archivedAt != null
     val priorityLabels = Priority.entries.zip(
         listOf(
             priorityLabel(Priority.NONE),
@@ -68,13 +72,23 @@ fun TaskDetailScreen(
             state.missing -> stringResource(R.string.task_missing_title)
             else -> stringResource(R.string.task_loading)
         },
-        supporting = state.projectName.ifEmpty { null },
+        supporting = when {
+            state.projectName.isEmpty() -> null
+            archived -> stringResource(R.string.task_supporting_archived, state.projectName)
+            else -> state.projectName
+        },
         onBack = onBack,
         modifier = modifier,
     ) {
         message?.let {
             MessageBanner(
-                text = stringResource(R.string.task_error_update),
+                text = stringResource(
+                    when (it) {
+                        TaskViewModel.Message.UpdateFailed -> R.string.task_error_update
+                        TaskViewModel.Message.ArchiveFailed -> R.string.task_error_archive
+                        TaskViewModel.Message.RestoreFailed -> R.string.task_error_restore
+                    },
+                ),
                 onDismiss = viewModel::messageShown,
             )
         }
@@ -139,6 +153,25 @@ fun TaskDetailScreen(
                         onClick = { noting = true },
                     )
                 }
+
+                Module(title = stringResource(R.string.task_manage)) {
+                    if (archived) {
+                        ModuleMessage(
+                            title = stringResource(R.string.task_archived_title),
+                            body = stringResource(R.string.task_archived_body),
+                        )
+                        RowSeparator()
+                        ActionRow(
+                            label = stringResource(R.string.task_restore),
+                            onClick = { viewModel.setArchived(false) },
+                        )
+                    } else {
+                        ActionRow(
+                            label = stringResource(R.string.task_archive),
+                            onClick = { confirmingArchive = true },
+                        )
+                    }
+                }
             }
         }
     }
@@ -184,6 +217,19 @@ fun TaskDetailScreen(
             onClear = {
                 pickingDate = false
                 viewModel.setDueDate(null)
+            },
+        )
+    }
+
+    if (confirmingArchive) {
+        ConfirmDialog(
+            title = stringResource(R.string.task_archive_title),
+            body = stringResource(R.string.task_archive_body),
+            confirmLabel = stringResource(R.string.action_archive),
+            onDismiss = { confirmingArchive = false },
+            onConfirm = {
+                confirmingArchive = false
+                viewModel.setArchived(true)
             },
         )
     }

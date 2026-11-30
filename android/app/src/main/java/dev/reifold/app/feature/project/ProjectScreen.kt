@@ -116,6 +116,22 @@ fun ProjectScreen(
                     }
                 }
             }
+            if (state.archived.isNotEmpty()) {
+                Module(title = stringResource(R.string.project_archived)) {
+                    state.archived.forEachIndexed { index, row ->
+                        if (index > 0) {
+                            RowSeparator()
+                        }
+                        TaskRow(
+                            title = row.task.title,
+                            meta = row.statusName,
+                            completed = row.task.completedAt != null,
+                            onOpen = { openTask(row.task.id) },
+                            onToggle = null,
+                        )
+                    }
+                }
+            }
         }
 
         if (adding) {

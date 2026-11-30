@@ -183,3 +183,12 @@ editor. Completion is a status change, so the screen has no second checkbox that
 could disagree with the status menu; the list rows keep their checkbox because
 the status is not on screen there. Every row writes through the task repository,
 so the same change reaches every view from one stream.
+
+## 2026-12-01: Archiving a task keeps it in its project
+
+Archiving is offered on the task screen, behind a confirmation that says where
+the task goes, and the project lists archived tasks under their own module. The
+task screen is also where they come back, so restore sits next to the state it
+reverses instead of in a separate archive browser. A confirmation guards archive
+only: restore needs no warning because it removes nothing. Deleting a task is not
+offered yet, because there is no trash to recover it from.

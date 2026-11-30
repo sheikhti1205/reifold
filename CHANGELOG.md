@@ -35,15 +35,20 @@ the browser prototype.
   open a menu, a picker or an editor, and a rename sits in the screen's header.
   Every control writes through the one task record, so a change appears in the
   project, on Home and in My Tasks before the screen is left.
+- A task can be archived from its screen after a confirmation that says where it
+  goes. It leaves Home, My Tasks and the project list, waits in the project's
+  Archived module, and returns from there with Restore. Both moves write an
+  activity line.
 - Inbox reads the changes the app recorded, newest first and grouped by day.
   Creating, completing, reopening, archiving and deleting a task, and creating,
   renaming, archiving, restoring or deleting a project, each write one line with
   the title or name it had at the time. The line is written with the change in
   one transaction, so history cannot disagree with the store.
 - The emulator check creates a project, adds a task due today, finds it on Home,
-  opens the task and completes it from its own screen, reads the project's task
-  count, archives the project, then finds the task and the archive action in
-  Inbox before it tests back behaviour.
+  opens the task, archives it, finds it under the project's Archived module,
+  restores it, completes it from its own screen, reads the project's task count,
+  archives the project, then finds the task, the restore and the archive in Inbox
+  before it tests back behaviour.
 - Local store for the canonical task model: one workspace, projects with their
   own statuses, tasks, checklists, tags, custom fields, saved views, activity and
   reminders. Repositories are the only write path, and project creation writes

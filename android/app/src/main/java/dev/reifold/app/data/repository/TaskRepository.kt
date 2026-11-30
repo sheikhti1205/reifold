@@ -29,6 +29,10 @@ class TaskRepository(
 
     fun observeTasks(projectId: String): Flow<List<TaskEntity>> = taskDao.observeByProject(projectId)
 
+    /** Tasks taken out of the project's list, newest archive first. */
+    fun observeArchivedTasks(projectId: String): Flow<List<TaskEntity>> =
+        taskDao.observeArchivedByProject(projectId)
+
     fun observeTask(taskId: String): Flow<TaskEntity?> = taskDao.observeTask(taskId)
 
     fun observeOpenTasks(): Flow<List<TaskSummary>> = taskDao.observeOpenTasks()
