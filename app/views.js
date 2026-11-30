@@ -326,9 +326,9 @@
     const taskIds = new Set(asList(w.tasks).map(task => task.id));
     const content = history.length
       ? '<div class="table-wrap"><table><caption class="sr-only">Recorded workspace changes, newest first</caption><thead><tr>'
-        + '<th scope="col">Recorded</th><th scope="col">Change</th><th scope="col">Task / record</th><th scope="col">Actor</th>'
+        + '<th scope="col">When</th><th scope="col">Change</th><th scope="col">Task</th><th scope="col">By</th>'
         + `</tr></thead><tbody>${history.slice().reverse().map(event => activityRow(event, taskIds, e)).join('')}</tbody></table></div>`
-      : '<p class="empty">No changes have been recorded yet. Status moves, edits, imports, settings changes and archive actions are recorded here with a timestamp. Earlier source history is not reconstructed.</p>';
+      : '<p class="empty">No changes yet. Edits, status moves, imports and archive actions appear here as they happen.</p>';
     const exportButton = history.length ? `<button type="button" class="action-button" data-action="export-activity">${ico('export')} Export activity</button>` : '';
     return `<section class="panel"><h2>Activity</h2><p class="panel-note">${e(plural(history.length, 'recorded change', 'recorded changes'))}. Newest first.</p>${exportButton}${content}</section>`;
   }
@@ -391,14 +391,14 @@
     const rows = [
       ['Active tasks', archived ? `${tasks.length} · ${archived} archived` : String(tasks.length)],
       ['Measurements', String(asList(workspace.measurements).length)],
-      ['Send-cost points', String(asList(workspace.costs).length)],
-      ['Release gate records', String(asList(workspace.gate).length)],
-      ['Recorded changes', String(asList(workspace.history).length)],
+      ['Send costs', String(asList(workspace.costs).length)],
+      ['Release gate', String(asList(workspace.gate).length)],
+      ['Changes', String(asList(workspace.history).length)],
     ].map(([label, value]) => `<tr><td>${e(label)}</td><td>${e(value)}</td></tr>`).join('');
     const storage = cloud ? 'This workspace is saved to your Supabase account.' : 'Workspace data stays in this browser unless you export it.';
     return `<section class="panel"><h2>Data</h2><p class="panel-note">${storage}</p>`
       + '<div class="table-wrap"><table><caption class="sr-only">Workspace data summary</caption><thead><tr>'
-      + `<th scope="col">Record type</th><th scope="col">Count</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      + `<th scope="col">Item</th><th scope="col">Count</th></tr></thead><tbody>${rows}</tbody></table></div>`
       + '<h3>Manage data</h3><div class="settings-grid">'
       + actionCard('Import file', 'Choose a backup, spreadsheet, or Markdown file. The import is checked before it changes the workspace.', 'import', 'Import', 'import', e, ico)
       + actionCard('Export backup', 'Download every task, measurement, send cost, release gate entry, setting and recorded change in one backup file.', 'export-json', 'Download backup', 'export', e, ico)

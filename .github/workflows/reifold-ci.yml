@@ -22,6 +22,8 @@ jobs:
           node --check app/views.js
           node --check app/cloud.js
           node --check app/cli.cjs
+      - name: Check published copy
+        run: node scripts/check-copy.mjs
       - name: Run workspace and command tests
         run: node --test app/tests/*.test.cjs
 

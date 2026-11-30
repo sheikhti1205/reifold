@@ -1,0 +1,53 @@
+{
+  "banned": [
+    { "pattern": "\\bseamless(ly)?\\b", "label": "seamless" },
+    { "pattern": "\\beffortless(ly)?\\b", "label": "effortless" },
+    { "pattern": "\\brobust\\b", "label": "robust" },
+    { "pattern": "\\bpowerful\\b", "label": "powerful" },
+    { "pattern": "\\brevolutionary\\b", "label": "revolutionary" },
+    { "pattern": "\\bcutting[- ]edge\\b", "label": "cutting edge" },
+    { "pattern": "\\bnext[- ]generation\\b", "label": "next generation" },
+    { "pattern": "\\bgame[- ]chang(er|ing)\\b", "label": "game changer" },
+    { "pattern": "\\bsupercharg(e|ed|ing)\\b", "label": "supercharge" },
+    { "pattern": "\\bunleash(es|ed|ing)?\\b", "label": "unleash" },
+    { "pattern": "\\belevate\\b", "label": "elevate" },
+    { "pattern": "\\bempower(s|ed|ing)?\\b", "label": "empower" },
+    { "pattern": "\\bleverag(e|es|ed|ing)\\b", "label": "leverage" },
+    { "pattern": "\\bbest[- ]in[- ]class\\b", "label": "best in class" },
+    { "pattern": "\\bworld[- ]class\\b", "label": "world class" },
+    { "pattern": "\\bstate[- ]of[- ]the[- ]art\\b", "label": "state of the art" },
+    { "pattern": "\\bai[- ](powered|driven)\\b", "label": "AI powered" },
+    { "pattern": "\\bdelv(e|es|ed|ing)\\b", "label": "delve" },
+    { "pattern": "\\butiliz(e|es|ed|ing)\\b", "label": "utilize" },
+    { "pattern": "\\bcomprehensive\\b", "label": "comprehensive" },
+    { "pattern": "\\bin today's\\b", "label": "in today's" },
+    { "pattern": "\\bit'?s worth noting\\b", "label": "it's worth noting" },
+    { "pattern": "\\bthat said,\\b", "label": "that said," },
+    { "pattern": "\\bdesigned to\\b", "label": "designed to" },
+    { "pattern": "\\beverything you need\\b", "label": "everything you need" },
+    { "pattern": "\\btake it to the next level\\b", "label": "take it to the next level" }
+  ],
+  "jargon": [
+    { "pattern": "\\bschema\\b", "label": "schema" },
+    { "pattern": "\\bjson\\b", "label": "JSON" },
+    { "pattern": "\\bcsv\\b", "label": "CSV" },
+    { "pattern": "\\btsv\\b", "label": "TSV" },
+    { "pattern": "\\bpayload\\b", "label": "payload" },
+    { "pattern": "\\bbackend\\b", "label": "backend" },
+    { "pattern": "\\brepositor(y|ies)\\b", "label": "repository" },
+    { "pattern": "\\bmigration\\b", "label": "migration" },
+    { "pattern": "\\bserializ(e|ed|ing)\\b", "label": "serialized" },
+    { "pattern": "\\btimestamp\\b", "label": "timestamp" },
+    { "pattern": "\\bboolean\\b", "label": "boolean" },
+    { "pattern": "\\bentit(y|ies)\\b", "label": "entity" },
+    { "pattern": "\\bDTO\\b", "label": "DTO" },
+    { "pattern": "\\bSQL\\b", "label": "SQL" },
+    { "pattern": "\\bCLI\\b", "label": "CLI" },
+    { "pattern": "\\blocalStorage\\b", "label": "localStorage" }
+  ],
+  "placeholder": [
+    { "pattern": "\\blorem ipsum\\b", "label": "lorem ipsum" },
+    { "pattern": "\\bcoming soon\\b", "label": "coming soon" },
+    { "pattern": "\\bplaceholder (text|copy)\\b", "label": "placeholder copy" }
+  ]
+}

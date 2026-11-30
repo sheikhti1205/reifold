@@ -11,6 +11,10 @@ Capable, calm, precise. Hierarchy comes from type weight and spacing, not from
 decoration. Accent colour marks selection and actions; it never encodes status,
 priority or error.
 
+Copy is part of the design. Labels, empty states and errors follow
+[`CONTENT.md`](CONTENT.md), and a screen that reads as generic or padded is not
+finished, however it looks.
+
 ## Mark
 
 The ReiFold mark is a tile with its top-right corner peeled away, leaving a gap
