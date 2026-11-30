@@ -14,11 +14,12 @@ import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.components.taskMeta
-import dev.reifold.app.feature.project.ProjectNavigator
+import dev.reifold.app.feature.task.TaskNavigator
 
 /**
  * My Tasks is the flat list behind every project. Home answers what today asks
- * of you; this answers what exists. Rows open the project a task lives in.
+ * of you; this answers what exists. Rows open the task, whichever project it
+ * belongs to.
  */
 @Composable
 fun MyTasksScreen(
@@ -27,7 +28,7 @@ fun MyTasksScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    ProjectNavigator(modifier = modifier) { openProject ->
+    TaskNavigator(modifier = modifier) { openTask ->
         ScreenColumn(
             title = stringResource(R.string.my_tasks_title),
             supporting = stringResource(R.string.my_tasks_supporting),
@@ -48,7 +49,7 @@ fun MyTasksScreen(
                             title = row.task.title,
                             meta = taskMeta(row.projectName, row.task.dueDate),
                             completed = false,
-                            onOpen = { openProject(row.task.projectId, row.projectName) },
+                            onOpen = { openTask(row.task.id) },
                             onToggle = null,
                         )
                     }

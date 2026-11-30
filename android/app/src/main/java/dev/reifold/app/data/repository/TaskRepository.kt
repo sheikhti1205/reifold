@@ -2,6 +2,7 @@ package dev.reifold.app.data.repository
 
 import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.Priority
+import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
@@ -47,11 +48,7 @@ class TaskRepository(
         dueTime: LocalTime? = null,
         timeZoneId: String? = null,
     ): TaskEntity {
-        val cleanTitle = title.trim().takeIf { it.isNotEmpty() }
-            ?: throw IllegalArgumentException("A task needs a title")
-        require(cleanTitle.length <= MAX_TITLE_LENGTH) {
-            "A task title is limited to $MAX_TITLE_LENGTH characters"
-        }
+        val cleanTitle = validateTitle(title)
         require((dueTime == null) == (timeZoneId == null)) {
             "A timed deadline needs both a time and a time zone"
         }
@@ -162,6 +159,99 @@ class TaskRepository(
         }
     }
 
+    suspend fun renameTask(taskId: String, title: String) {
+        val cleanTitle = validateTitle(title)
+        val task = requireTask(taskId)
+        if (cleanTitle == task.title) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = cleanTitle,
+        ) {
+            taskDao.rename(taskId, cleanTitle, clock.instant())
+        }
+    }
+
+    suspend fun setDescription(taskId: String, description: String?) {
+        val clean = description?.trim()?.takeIf { it.isNotEmpty() }
+        require(clean == null || clean.length <= MAX_DESCRIPTION_LENGTH) {
+            "A task description is limited to $MAX_DESCRIPTION_LENGTH characters"
+        }
+        val task = requireTask(taskId)
+        if (clean == task.description) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.setDescription(taskId, clean, clock.instant())
+        }
+    }
+
+    suspend fun setPriority(taskId: String, priority: Priority) {
+        val task = requireTask(taskId)
+        if (priority == task.priority) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.setPriority(taskId, priority, clock.instant())
+        }
+    }
+
+    suspend fun setDueDate(taskId: String, dueDate: LocalDate?) {
+        val task = requireTask(taskId)
+        if (dueDate == task.dueDate) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.setDueDate(taskId, dueDate, clock.instant())
+        }
+    }
+
+    /**
+     * Moving a task into a done status completes it, and moving it out clears the
+     * completion. Status and completion time therefore never disagree, whichever
+     * control the user reached for.
+     */
+    suspend fun moveToStatus(taskId: String, statusId: String) {
+        val task = requireTask(taskId)
+        val status = requireStatus(task.projectId, statusId)
+        if (status.category == StatusCategory.DONE) {
+            completeTask(taskId, statusId)
+        } else {
+            activity.record(
+                type = ActivityEventType.UPDATED,
+                entityType = ActivityRecorder.ENTITY_TASK,
+                entityId = task.id,
+                workspaceId = task.workspaceId,
+                subject = task.title,
+            ) {
+                taskDao.moveToOpenStatus(taskId, status.id, clock.instant())
+            }
+        }
+    }
+
+    private fun validateTitle(title: String): String {
+        val cleanTitle = title.trim().takeIf { it.isNotEmpty() }
+            ?: throw IllegalArgumentException("A task needs a title")
+        require(cleanTitle.length <= MAX_TITLE_LENGTH) {
+            "A task title is limited to $MAX_TITLE_LENGTH characters"
+        }
+        return cleanTitle
+    }
+
     private suspend fun requireTask(taskId: String): TaskEntity =
         taskDao.find(taskId) ?: throw IllegalArgumentException("Unknown task")
 
@@ -176,5 +266,6 @@ class TaskRepository(
 
     companion object {
         const val MAX_TITLE_LENGTH = 200
+        const val MAX_DESCRIPTION_LENGTH = 2000
     }
 }

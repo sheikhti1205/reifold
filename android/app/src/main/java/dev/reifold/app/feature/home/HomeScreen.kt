@@ -16,14 +16,14 @@ import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.components.taskMeta
-import dev.reifold.app.feature.project.ProjectNavigator
+import dev.reifold.app.feature.task.TaskNavigator
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
 /**
  * What needs attention today. The date is the frame: overdue work first, then
- * what is due or planned for today. A row opens the project the task lives in,
- * which is where its status changes.
+ * what is due or planned for today. A row opens the task, where its status,
+ * deadline and note change.
  */
 @Composable
 fun HomeScreen(
@@ -41,7 +41,7 @@ fun HomeScreen(
         state.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
     }
 
-    ProjectNavigator(modifier = modifier) { openProject ->
+    TaskNavigator(modifier = modifier) { openTask ->
         ScreenColumn(
             title = stringResource(R.string.home_title),
             supporting = date,
@@ -62,7 +62,7 @@ fun HomeScreen(
                             title = row.task.title,
                             meta = taskMeta(row.projectName, row.task.dueDate),
                             completed = false,
-                            onOpen = { openProject(row.task.projectId, row.projectName) },
+                            onOpen = { openTask(row.task.id) },
                             onToggle = null,
                         )
                     }
@@ -83,7 +83,7 @@ fun HomeScreen(
                             title = row.task.title,
                             meta = row.projectName,
                             completed = false,
-                            onOpen = { openProject(row.task.projectId, row.projectName) },
+                            onOpen = { openTask(row.task.id) },
                             onToggle = null,
                         )
                     }

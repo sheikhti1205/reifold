@@ -29,8 +29,12 @@ import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.components.taskMeta
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.feature.task.TaskNavigator
 
-/** One project and its tasks, in the order they were added. */
+/**
+ * One project and its tasks, in the order they were added. A row opens the task;
+ * its checkbox completes it without leaving the list.
+ */
 @Composable
 fun ProjectScreen(
     projectId: String,
@@ -62,68 +66,70 @@ fun ProjectScreen(
         null
     }
 
-    ScreenColumn(
-        title = state.name.ifEmpty { projectName },
-        supporting = if (state.loading) {
-            null
-        } else {
-            pluralStringResource(
-                R.plurals.project_task_count,
-                state.tasks.size,
-                state.tasks.size,
-            )
-        },
-        onBack = onBack,
-        modifier = modifier,
-    ) {
-        message?.let {
-            MessageBanner(
-                text = stringResource(
-                    when (it) {
-                        ProjectViewModel.Message.CreateFailed -> R.string.project_error_create
-                        ProjectViewModel.Message.UpdateFailed -> R.string.project_error_update
-                    },
-                ),
-                onDismiss = viewModel::messageShown,
-            )
-        }
-        Module(
-            title = stringResource(R.string.project_tasks),
-            action = addAction,
-        ) {
-            when {
-                state.loading -> LoadingRow(stringResource(R.string.project_loading))
-                state.tasks.isEmpty() -> ModuleMessage(
-                    title = stringResource(R.string.project_empty_title),
-                    body = stringResource(R.string.project_empty_body),
+    TaskNavigator(modifier = modifier) { openTask ->
+        ScreenColumn(
+            title = state.name.ifEmpty { projectName },
+            supporting = if (state.loading) {
+                null
+            } else {
+                pluralStringResource(
+                    R.plurals.project_task_count,
+                    state.tasks.size,
+                    state.tasks.size,
                 )
-                else -> state.tasks.forEachIndexed { index, row ->
-                    if (index > 0) {
-                        RowSeparator()
-                    }
-                    TaskRow(
-                        title = row.task.title,
-                        meta = taskMeta(row.statusName, row.task.dueDate),
-                        completed = row.task.completedAt != null,
-                        onOpen = { viewModel.toggle(row.task) },
-                        onToggle = { viewModel.toggle(row.task) },
+            },
+            onBack = onBack,
+            modifier = modifier,
+        ) {
+            message?.let {
+                MessageBanner(
+                    text = stringResource(
+                        when (it) {
+                            ProjectViewModel.Message.CreateFailed -> R.string.project_error_create
+                            ProjectViewModel.Message.UpdateFailed -> R.string.project_error_update
+                        },
+                    ),
+                    onDismiss = viewModel::messageShown,
+                )
+            }
+            Module(
+                title = stringResource(R.string.project_tasks),
+                action = addAction,
+            ) {
+                when {
+                    state.loading -> LoadingRow(stringResource(R.string.project_loading))
+                    state.tasks.isEmpty() -> ModuleMessage(
+                        title = stringResource(R.string.project_empty_title),
+                        body = stringResource(R.string.project_empty_body),
                     )
+                    else -> state.tasks.forEachIndexed { index, row ->
+                        if (index > 0) {
+                            RowSeparator()
+                        }
+                        TaskRow(
+                            title = row.task.title,
+                            meta = taskMeta(row.statusName, row.task.dueDate),
+                            completed = row.task.completedAt != null,
+                            onOpen = { openTask(row.task.id) },
+                            onToggle = { viewModel.toggle(row.task) },
+                        )
+                    }
                 }
             }
         }
-    }
 
-    if (adding) {
-        TaskDialog(
-            title = stringResource(R.string.project_add_task),
-            label = stringResource(R.string.project_task_title),
-            confirmLabel = stringResource(R.string.project_add),
-            maxLength = TaskRepository.MAX_TITLE_LENGTH,
-            onDismiss = { adding = false },
-            onConfirm = { title, dueDate ->
-                adding = false
-                viewModel.addTask(title, dueDate)
-            },
-        )
+        if (adding) {
+            TaskDialog(
+                title = stringResource(R.string.project_add_task),
+                label = stringResource(R.string.project_task_title),
+                confirmLabel = stringResource(R.string.project_add),
+                maxLength = TaskRepository.MAX_TITLE_LENGTH,
+                onDismiss = { adding = false },
+                onConfirm = { title, dueDate ->
+                    adding = false
+                    viewModel.addTask(title, dueDate)
+                },
+            )
+        }
     }
 }

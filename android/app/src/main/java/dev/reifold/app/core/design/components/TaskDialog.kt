@@ -5,13 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,9 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.reifold.app.R
 import dev.reifold.app.core.design.formatDate
-import dev.reifold.app.core.design.localDateToUtcMillis
 import dev.reifold.app.core.design.theme.Spacing
-import dev.reifold.app.core.design.utcMillisToLocalDate
 import java.time.LocalDate
 
 /**
@@ -32,7 +26,6 @@ import java.time.LocalDate
  * view sorts and filters by. The project and the status come from the screen
  * that opened this dialog.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TaskDialog(
     title: String,
@@ -96,29 +89,13 @@ fun TaskDialog(
     )
 
     if (picking) {
-        val state = rememberDatePickerState(
-            initialSelectedDateMillis = dueDate?.let(::localDateToUtcMillis)
-                ?: localDateToUtcMillis(LocalDate.now()),
+        DueDateDialog(
+            initialDate = dueDate,
+            onDismiss = { picking = false },
+            onConfirm = { chosen ->
+                dueEpochDay = chosen.toEpochDay()
+                picking = false
+            },
         )
-        DatePickerDialog(
-            onDismissRequest = { picking = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        dueEpochDay = state.selectedDateMillis?.let(::utcMillisToLocalDate)?.toEpochDay()
-                        picking = false
-                    },
-                ) {
-                    Text(stringResource(R.string.action_set))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { picking = false }) {
-                    Text(stringResource(R.string.action_cancel))
-                }
-            },
-        ) {
-            DatePicker(state = state)
-        }
     }
 }

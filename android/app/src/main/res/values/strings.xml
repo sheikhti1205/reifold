@@ -24,6 +24,27 @@
     <string name="task_due_value">Due %1$s</string>
     <string name="task_due_clear">Clear date</string>
 
+    <string name="task_loading">Loading task</string>
+    <string name="task_missing_title">This task is gone</string>
+    <string name="task_missing_body">It was deleted, or its project was removed.</string>
+    <string name="task_error_update">Could not update the task. Try again.</string>
+    <string name="task_detail_details">Details</string>
+    <string name="task_detail_status">Status</string>
+    <string name="task_detail_priority">Priority</string>
+    <string name="task_detail_due">Due date</string>
+    <string name="task_detail_none">None</string>
+    <string name="task_detail_notes">Notes</string>
+    <string name="task_detail_note_empty">Add a note</string>
+    <string name="task_detail_note_title">Note</string>
+    <string name="task_detail_note_label">What this task needs</string>
+    <string name="task_detail_rename">Rename</string>
+    <string name="task_detail_rename_title">Rename task</string>
+    <string name="priority_none">No priority</string>
+    <string name="priority_low">Low</string>
+    <string name="priority_medium">Medium</string>
+    <string name="priority_high">High</string>
+    <string name="priority_urgent">Urgent</string>
+
     <string name="work_title">Work</string>
     <string name="work_supporting">Your projects, their statuses and their views.</string>
     <string name="work_projects">Projects</string>
@@ -116,4 +137,6 @@
     <string name="action_dismiss">Dismiss</string>
     <string name="action_back">Back</string>
     <string name="action_set">Set</string>
+    <string name="action_save">Save</string>
+    <string name="action_selected">Selected</string>
 </resources>

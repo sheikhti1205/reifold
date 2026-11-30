@@ -15,7 +15,8 @@ import androidx.compose.ui.res.stringResource
 import dev.reifold.app.R
 
 /**
- * One field, one name. Used wherever the user names something new, so the dialog
+ * One field, one name, whether the person is naming something new or renaming
+ * something that exists. Used everywhere a name is asked for, so the dialog
  * behaves and reads the same on every screen.
  */
 @Composable
@@ -26,8 +27,9 @@ fun NameDialog(
     maxLength: Int,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
+    initialValue: String = "",
 ) {
-    var value by rememberSaveable { mutableStateOf("") }
+    var value by rememberSaveable { mutableStateOf(initialValue) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

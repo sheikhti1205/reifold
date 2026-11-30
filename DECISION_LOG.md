@@ -144,15 +144,12 @@ leave Home with the project, because archiving is meant to clear the workbench.
 The list reads every task of every unarchived project that is not archived or
 completed, soonest deadline first and undated work last. Finished work stays in
 its project, because a flat list of everything ever done stops being a workbench.
-Rows open their project rather than a second detail screen that does not exist
-yet.
 
 ## 2026-12-01: One project screen over the calling screen
 
-Home and Work open a project over themselves through one navigator. Back closes
-the project and returns to the screen that opened it, before the app-level back
-leaves for Home. Keeping the rule in one place stops the two entry points from
-behaving differently.
+Work opens a project over itself through one navigator. Back closes the project
+and returns to the list, before the app-level back leaves for Home. Keeping the
+rule in one place stops an entry point from behaving differently from another.
 
 ## 2026-12-01: Activity keeps the subject, the interface keeps the verb
 
@@ -167,5 +164,22 @@ stays on top.
 ## 2026-12-01: Inbox rows only read
 
 A row in Inbox says what happened and nothing else. It opens no screen and carries
-no checkbox, because a history line is not the task. Rows become links when there
-is a task detail screen to open.
+no checkbox, because a history line is not the task. A line outlives the record it
+describes, so a link would sometimes open a task that no longer exists; the row
+stays read-only now that a task screen is there.
+
+## 2026-12-01: A task opens its own screen
+
+Home, My Tasks and a project open the task itself instead of the project that
+holds it, because status, priority, deadline and note are task facts and the
+project screen only shows a status. The project stays visible as the line under
+the title. One navigator keeps the same rule on all three screens, and back
+returns to the list that opened it.
+
+## 2026-12-01: A task screen has one control per property
+
+Status, priority, due date and note are rows that open a menu, a picker or an
+editor. Completion is a status change, so the screen has no second checkbox that
+could disagree with the status menu; the list rows keep their checkbox because
+the status is not on screen there. Every row writes through the task repository,
+so the same change reaches every view from one stream.

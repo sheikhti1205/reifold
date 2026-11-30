@@ -3,6 +3,7 @@ package dev.reifold.app.data.local.dao
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
+import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.model.TaskSummary
 import java.time.Instant
@@ -85,6 +86,25 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET statusId = :statusId, updatedAt = :at WHERE id = :id")
     suspend fun moveToStatus(id: String, statusId: String, at: Instant)
+
+    /** Moves a task into a status that is not done, which clears any completion. */
+    @Query(
+        "UPDATE tasks SET statusId = :statusId, previousStatusId = NULL, " +
+            "completedAt = NULL, updatedAt = :at WHERE id = :id",
+    )
+    suspend fun moveToOpenStatus(id: String, statusId: String, at: Instant)
+
+    @Query("UPDATE tasks SET title = :title, updatedAt = :at WHERE id = :id")
+    suspend fun rename(id: String, title: String, at: Instant)
+
+    @Query("UPDATE tasks SET description = :description, updatedAt = :at WHERE id = :id")
+    suspend fun setDescription(id: String, description: String?, at: Instant)
+
+    @Query("UPDATE tasks SET priority = :priority, updatedAt = :at WHERE id = :id")
+    suspend fun setPriority(id: String, priority: Priority, at: Instant)
+
+    @Query("UPDATE tasks SET dueDate = :dueDate, updatedAt = :at WHERE id = :id")
+    suspend fun setDueDate(id: String, dueDate: LocalDate?, at: Instant)
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: String)

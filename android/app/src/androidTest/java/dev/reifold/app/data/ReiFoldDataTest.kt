@@ -226,6 +226,45 @@ class ReiFoldDataTest {
     }
 
     @Test
+    fun aTaskKeepsEveryDetailChange() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val task = taskRepository.createTask(project.id, statuses.first().id, "Draft the brief")
+        val due = LocalDate.of(2026, 12, 4)
+
+        taskRepository.renameTask(task.id, "Draft the outline")
+        taskRepository.setPriority(task.id, Priority.HIGH)
+        taskRepository.setDueDate(task.id, due)
+        taskRepository.setDescription(task.id, "Two pages, one reader")
+        taskRepository.moveToStatus(task.id, statuses[2].id)
+
+        val stored = taskRepository.observeTask(task.id).first()
+        assertEquals("Draft the outline", stored?.title)
+        assertEquals(Priority.HIGH, stored?.priority)
+        assertEquals(due, stored?.dueDate)
+        assertEquals("Two pages, one reader", stored?.description)
+        assertEquals(statuses[2].id, stored?.statusId)
+
+        taskRepository.moveToStatus(task.id, statuses.last().id)
+        assertEquals(fixedInstant, taskRepository.observeTask(task.id).first()?.completedAt)
+
+        val events = activityRepository.observeRecent(workspaceId).first()
+        assertEquals(ActivityEventType.COMPLETED, events.first().type)
+        assertEquals("Draft the outline", events.first().subject)
+        assertEquals(
+            List(5) { ActivityEventType.UPDATED },
+            events.drop(1).take(5).map { it.type },
+        )
+        assertEquals(
+            List(5) { "Draft the outline" },
+            events.drop(1).take(5).map { it.subject },
+        )
+
+        taskRepository.setDescription(task.id, "   ")
+        assertNull(taskRepository.observeTask(task.id).first()?.description)
+    }
+
+    @Test
     fun theInboxKeepsTheSubjectOfEachChange() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()

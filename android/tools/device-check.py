@@ -2,10 +2,10 @@
 """Prove the workbench on a real emulator.
 
 Checks launch, every top-level destination, creating a project, adding a task due
-today, the task appearing on Home, completing it, the project's task count, and
-archiving the project. It also checks back behaviour and that the theme and accent
-survive a process restart. Screenshots are written to device-screens so the run
-can be reviewed.
+today, the task appearing on Home, opening it, completing it from its own screen,
+the project's task count, and archiving the project. It also checks back behaviour
+and that the theme and accent survive a process restart. Screenshots are written
+to device-screens so the run can be reviewed.
 """
 
 import os
@@ -365,10 +365,15 @@ def main():
     screenshot("11-home-today")
 
     tap_text("Write the brief")
-    expect("Launch", "the project opened from Home")
-    tap_text("Write the brief")
-    expect("Done", "the completed task's status")
-    screenshot("12-project-done")
+    expect("DETAILS", "the task's own screen")
+    expect("Launch", "the task's project on its screen")
+    expect("Backlog", "the task's status on its screen")
+    screenshot("12-task-detail")
+
+    tap_text("Backlog")
+    tap_text("Done")
+    expect("Done", "the task completed from its screen")
+    screenshot("13-task-done")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
@@ -377,13 +382,13 @@ def main():
     tap_navigation("Work")
     leave_project()
     expect("1 task", "the project's task count")
-    screenshot("13-work-task-count")
+    screenshot("14-work-task-count")
 
     project_actions("Launch")
     tap_text("Archive project")
     expect("No projects yet", "archived project left the active list")
     expect_revealed("Launch", "the archived project")
-    screenshot("14-work-archived")
+    screenshot("15-work-archived")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
@@ -394,7 +399,7 @@ def main():
     expect("Completed", "the completion in the activity list")
     expect("Launch", "the project in the activity list")
     expect("Archived", "the archive in the activity list")
-    screenshot("15-inbox")
+    screenshot("16-inbox")
 
     tap_navigation("Home")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
@@ -403,7 +408,7 @@ def main():
         raise SystemExit("back did not leave the app from Home")
     print("ok: back returns Home, then leaves the app")
 
-    print("PASS: shell, project and activity checks")
+    print("PASS: shell, project, task and activity checks")
 
 
 if __name__ == "__main__":

@@ -26,20 +26,24 @@ the browser prototype.
   tapping the row. Completing moves the task to the project's done status and
   reopening returns it to the status it came from.
 - Home reads the stored tasks: overdue work with its project and due date, then
-  work due or planned for today. A row opens the project the task lives in, and
-  the task leaves Home as soon as it is completed there.
+  work due or planned for today. A row opens the task, and the task leaves Home
+  as soon as it is completed.
 - My Tasks lists every open task from every project, soonest deadline first and
   undated work last, with the project each task belongs to. Completed and
   archived work drops out of the list.
+- A task opens its own screen: status, priority, due date and note are rows that
+  open a menu, a picker or an editor, and a rename sits in the screen's header.
+  Every control writes through the one task record, so a change appears in the
+  project, on Home and in My Tasks before the screen is left.
 - Inbox reads the changes the app recorded, newest first and grouped by day.
   Creating, completing, reopening, archiving and deleting a task, and creating,
   renaming, archiving, restoring or deleting a project, each write one line with
   the title or name it had at the time. The line is written with the change in
   one transaction, so history cannot disagree with the store.
 - The emulator check creates a project, adds a task due today, finds it on Home,
-  opens the project from Home, completes the task, reads the project's task count,
-  archives the project, then finds the task and the archive action in Inbox before
-  it tests back behaviour.
+  opens the task and completes it from its own screen, reads the project's task
+  count, archives the project, then finds the task and the archive action in
+  Inbox before it tests back behaviour.
 - Local store for the canonical task model: one workspace, projects with their
   own statuses, tasks, checklists, tags, custom fields, saved views, activity and
   reminders. Repositories are the only write path, and project creation writes
