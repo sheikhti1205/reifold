@@ -53,11 +53,11 @@
   }
 
   function textValue(value) {
-    return value === null || value === undefined || trim(value) === '' ? '—' : String(value);
+    return value === null || value === undefined || trim(value) === '' ? 'None' : String(value);
   }
 
   function measured(value, unit, e) {
-    if (value === null || value === undefined || trim(value) === '') return '—';
+    if (value === null || value === undefined || trim(value) === '') return 'None';
     const text = String(value);
     const suffix = trim(unit);
     return e(suffix && !text.includes(suffix) ? `${text} ${suffix}` : text);
@@ -67,7 +67,7 @@
     const bar = pick(record, 'bar');
     if (bar !== null) return String(bar);
     const target = pick(record, 'target', 'targetValue');
-    if (target === null) return '—';
+    if (target === null) return 'None';
     const unit = trim(pick(record, 'unit'));
     return `Target ${target}${unit ? ` ${unit}` : ''}`;
   }
@@ -80,7 +80,7 @@
     if (build !== null) parts.push(String(build));
     if (conditions !== null) parts.push(String(conditions));
     if (measuredAt !== null) parts.push(`Recorded ${measuredAt}`);
-    return parts.join(' · ') || '—';
+    return parts.join(' · ') || 'None';
   }
 
   function activeTasks(workspace) {
@@ -198,7 +198,7 @@
         + '<th scope="col">Median</th><th scope="col">Max</th><th scope="col">Bar / target</th><th scope="col">Build and conditions</th>'
         + `</tr></thead><tbody>${rows}</tbody></table></div>`;
     } else {
-      measurementContent = '<p class="empty">No measurement records are loaded. Import a measurements JSON, CSV or TSV file, or add measurement records to the workspace.</p>';
+      measurementContent = '<p class="empty">No measurement records yet. Import a measurements file, or add records to the workspace.</p>';
     }
 
     let costContent;
@@ -223,7 +223,7 @@
         + '<th scope="col">ID</th><th scope="col">Point</th><th scope="col">Batch size</th><th scope="col">Measured cost</th><th scope="col">Source</th>'
         + `</tr></thead><tbody>${rows}</tbody></table></div>`;
     } else {
-      costContent = '<p class="empty">No send-cost points are loaded. Import a send-cost JSON or CSV file, or add points to the workspace.</p>';
+      costContent = '<p class="empty">No send-cost points yet. Import a send-cost file, or add points to the workspace.</p>';
     }
 
     return `<section class="panel"><h2>Measurements</h2><p class="panel-note">${e(plural(measurements.length, 'record', 'records'))}. Source values are shown as recorded; blank dates stay blank.</p>${measurementContent}</section>`
@@ -400,10 +400,10 @@
       + '<div class="table-wrap"><table><caption class="sr-only">Workspace data summary</caption><thead><tr>'
       + `<th scope="col">Record type</th><th scope="col">Count</th></tr></thead><tbody>${rows}</tbody></table></div>`
       + '<h3>Manage data</h3><div class="settings-grid">'
-      + actionCard('Import file', 'Choose JSON, CSV, TSV or Markdown. The import is checked before it changes the workspace.', 'import', 'Import', 'import', e, ico)
-      + actionCard('Export backup', 'Download a complete JSON backup of tasks, measurements, send costs, release gate, settings and recorded changes.', 'export-json', 'Export JSON', 'export', e, ico)
-      + actionCard('Export tasks', 'Download active tasks as CSV for spreadsheets. Measurements, gate records and settings are not included.', 'export-csv', 'Export CSV', 'export', e, ico)
-      + actionCard('Restore workspace', 'Replace this workspace with a full ReiFold JSON backup. Export a backup first to keep the current data.', 'restore', 'Restore', 'restore', e, ico)
+      + actionCard('Import file', 'Choose a backup, spreadsheet, or Markdown file. The import is checked before it changes the workspace.', 'import', 'Import', 'import', e, ico)
+      + actionCard('Export backup', 'Download every task, measurement, send cost, release gate entry, setting and recorded change in one backup file.', 'export-json', 'Download backup', 'export', e, ico)
+      + actionCard('Export tasks', 'Download active tasks as a spreadsheet. Measurements, gate records and settings are not included.', 'export-csv', 'Download tasks', 'export', e, ico)
+      + actionCard('Restore workspace', 'Replace this workspace with a complete ReiFold backup file. Export a backup first to keep the current data.', 'restore', 'Restore', 'restore', e, ico)
       + '</div></section>';
   }
 

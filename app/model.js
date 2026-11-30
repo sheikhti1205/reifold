@@ -65,7 +65,7 @@
 
   function normalizeTask(row, number) {
     const id = string(row.id || row.key);
-    if (!id || id.length > 100 || /\s/.test(id)) throw new Error(`Record ${number}: use a task ID of 1–100 characters without spaces.`);
+    if (!id || id.length > 100 || /\s/.test(id)) throw new Error(`Record ${number}: use a task ID of 1 to 100 characters without spaces.`);
     if (!string(row.title)) throw new Error(`${id}: a title is required.`);
     const valueOf = field => string(row[field]) ? row[field] : (taskAliases[field] || []).map(alias => row[alias]).find(value => string(value));
     let taskStatus;
@@ -117,7 +117,7 @@
 
   function createWorkspace(input = {}) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Expected a workspace object.');
-    if (input.schema_version !== undefined && input.schema_version !== 1) throw new Error('Unsupported workspace schema version.');
+    if (input.schema_version !== undefined && input.schema_version !== 1) throw new Error('This workspace file comes from a version ReiFold cannot read.');
     const errors = [];
     const tasks = collectTasks(records(input.tasks, 'Tasks'), errors, []);
     if (errors.length) throw new Error(errors.join('\n'));
@@ -155,7 +155,7 @@
         }
         continue;
       }
-      if (afterQuote || char === '"') throw new Error(`Invalid quote in CSV/TSV record ${rows.length + 1}.`);
+      if (afterQuote || char === '"') throw new Error(`Row ${rows.length + 1} has a quotation mark that is not closed.`);
       field += char;
     }
     if (!rows.length) throw new Error('The file has no header row.');
@@ -204,7 +204,7 @@
       return Array.isArray(value) ? { tasks: value } : value;
     }
     if (/\.md$|\.markdown$/i.test(filename)) return parseMarkdown(text);
-    if (!/\.csv$|\.tsv$/i.test(filename)) throw new Error('Choose a JSON, CSV, TSV, or Markdown file.');
+    if (!/\.csv$|\.tsv$/i.test(filename)) throw new Error('Choose a backup, spreadsheet, or Markdown file.');
     const { columns, rows } = parseDelimited(text, /\.tsv$/i.test(filename) ? '\t' : ',');
     if (columns.includes('title')) return { tasks: rows };
     if (columns.includes('label') && (columns.includes('kind') || columns.includes('batch_size'))) {
@@ -225,13 +225,13 @@
       if (mode !== 'merge' && mode !== 'restore') throw new Error(`Unknown import mode: ${mode}`);
       const input = parseData(filename, text);
       if (!input || typeof input !== 'object') throw new Error('Expected an object or array of records.');
-      if (input.schema_version !== undefined && ![1, 2].includes(input.schema_version)) throw new Error('Unsupported workspace schema version.');
+      if (input.schema_version !== undefined && ![1, 2].includes(input.schema_version)) throw new Error('This workspace file comes from a version ReiFold cannot read.');
       if (mode === 'restore') {
-        if (input.schema_version === 2) throw new Error('Use Import for a v3 workspace file. Restore requires a full ReiFold JSON backup.');
+        if (input.schema_version === 2) throw new Error('This is an older backup. Use Import to add its tasks. Restore needs a complete ReiFold backup file.');
         const collections = ['tasks', 'measurements', 'costs', 'gate', 'history'];
         if (input.schema_version !== 1 || collections.some(key => !Array.isArray(input[key])) ||
             !input.preferences || !string(input.project) || !Number.isSafeInteger(input.revision) || input.revision < 0) {
-          throw new Error('Restore requires a full ReiFold JSON backup.');
+          throw new Error('Restore needs a complete ReiFold backup file.');
         }
         const next = createWorkspace(input);
         next.revision = workspace.revision + 1;

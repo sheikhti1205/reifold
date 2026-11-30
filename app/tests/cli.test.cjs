@@ -148,7 +148,7 @@ test('validate accepts a workspace and reports broken files', t => {
   s.write('v2.json', JSON.stringify({ schema_version: 2, tasks: [] }));
   result = s.call('validate', '--file', 'v2.json');
   assert.equal(result.code, 1);
-  assert.match(result.stderr, /Unsupported workspace schema version/);
+  assert.match(result.stderr, /version ReiFold cannot read/);
 });
 
 test('import previews without writing, then writes only to an explicit new file', t => {
