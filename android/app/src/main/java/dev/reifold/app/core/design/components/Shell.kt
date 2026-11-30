@@ -146,6 +146,19 @@ fun ModuleMessage(
     }
 }
 
+/** A module that is reading from the store. */
+@Composable
+fun LoadingRow(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 /** A failure the user has to know about, with the one action that clears it. */
 @Composable
 fun MessageBanner(

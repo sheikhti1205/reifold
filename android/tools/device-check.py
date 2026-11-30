@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Prove the shell on a real emulator.
+"""Prove the workbench on a real emulator.
 
-Checks launch, every top-level destination, creating a project, archiving it,
-back behaviour, and that the theme and accent survive a process restart.
-Screenshots are written to device-screens so the run can be reviewed.
+Checks launch, every top-level destination, creating a project, adding a task due
+today, the task appearing on Home, completing it, the project's task count, and
+archiving the project. It also checks back behaviour and that the theme and accent
+survive a process restart. Screenshots are written to device-screens so the run
+can be reviewed.
 """
 
 import os
@@ -115,15 +117,36 @@ def expect_revealed(text, message):
 
 
 def tap_navigation(label):
-    """Tap the bottom navigation item, not a heading with the same text."""
+    """Tap the bottom navigation item, not a heading with the same text.
+
+    A cold emulator can drop an injected tap while the system is busy, so the tap
+    is repeated until the destination reports itself selected.
+    """
+    for _ in range(3):
+        tree = dump_settled()
+        candidates = [node for node in matches(tree, label) if centre(node)]
+        if not candidates:
+            raise SystemExit(f"could not find {label!r} to tap")
+        node = max(candidates, key=lambda candidate: centre(candidate)[2])
+        x, y, _ = centre(node)
+        adb("shell", "input", "tap", str(x), str(y))
+        time.sleep(1.5)
+        if navigation_selected(label):
+            return
+    raise SystemExit(f"the {label!r} destination did not open")
+
+
+def navigation_selected(label):
+    """True when a navigation item with this label reports itself selected."""
     tree = dump_settled()
-    candidates = [node for node in matches(tree, label) if centre(node)]
-    if not candidates:
-        raise SystemExit(f"could not find {label!r} to tap")
-    node = max(candidates, key=lambda candidate: centre(candidate)[2])
-    x, y, _ = centre(node)
-    adb("shell", "input", "tap", str(x), str(y))
-    time.sleep(1.2)
+    parents = {child: parent for parent in tree.iter() for child in parent}
+    for node in matches(tree, label):
+        current = node
+        while current is not None:
+            if current.get("selected") == "true":
+                return True
+            current = parents.get(current)
+    return False
 
 
 def reveal(text, attempts=4):
@@ -221,6 +244,27 @@ def enter_name(open_text, confirm_text, value):
     tap_text(confirm_text)
 
 
+def add_task(title, due_today):
+    """Add a task from a project screen, optionally due on the day the picker opens."""
+    tap_text("Add task")
+    tree = dump_settled()
+    fields = [node for node in tree.iter("node") if node.get("class") == "android.widget.EditText"]
+    if not fields:
+        raise SystemExit("the task dialog has no title field")
+    tap_node(fields[0])
+    time.sleep(0.5)
+    adb("shell", "input", "text", title.replace(" ", "%s"))
+    time.sleep(0.5)
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.5)
+    if due_today:
+        tap_text("Set due date")
+        expect("Set", "the date picker")
+        tap_text("Set")
+    tap_text("Add")
+
+
 def project_actions(name):
     tree = dump_settled()
     buttons = [node for node in tree.iter("node") if f"Actions for {name}" in (node.get("content-desc") or "")]
@@ -242,6 +286,9 @@ def launch():
 def main():
     adb("install", "-r", sys.argv[1])
     adb("shell", "pm", "clear", PACKAGE)
+    # A starved emulator can raise a launcher "isn't responding" dialog over the
+    # app, which swallows every tap behind it. Keep error dialogs off the screen.
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
     launch()
 
     if not resumed_activity().startswith(PACKAGE):
@@ -290,24 +337,41 @@ def main():
 
     tap_text("Launch")
     expect("No tasks yet", "the project's empty task list")
-    enter_name("Add task", "Add", "Write the brief")
+    add_task("Write the brief", due_today=True)
     expect("Write the brief", "the added task")
     expect("Backlog", "the task's status")
+    expect("due", "the task's due date")
     screenshot("09-project-task")
 
+    tap_navigation("My Tasks")
+    expect("Write the brief", "the task in My Tasks")
+    expect("Launch", "the task's project in My Tasks")
+    screenshot("10-my-tasks-task")
+
+    tap_navigation("Home")
+    expect("Write the brief", "the task due today on Home")
+    expect("Launch", "the task's project on Home")
+    screenshot("11-home-today")
+
+    tap_text("Write the brief")
+    expect("Launch", "the project opened from Home")
     tap_text("Write the brief")
     expect("Done", "the completed task's status")
-    screenshot("10-project-done")
+    screenshot("12-project-done")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
+    expect("Nothing needs your attention", "the completed task left Home")
+
+    tap_navigation("Work")
     expect("1 task", "the project's task count")
+    screenshot("13-work-task-count")
 
     project_actions("Launch")
     tap_text("Archive project")
     expect("No projects yet", "archived project left the active list")
     expect_revealed("Launch", "the archived project")
-    screenshot("11-work-archived")
+    screenshot("14-work-archived")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)

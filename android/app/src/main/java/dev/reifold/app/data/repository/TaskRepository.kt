@@ -5,6 +5,7 @@ import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.model.TaskSummary
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
@@ -27,9 +28,11 @@ class TaskRepository(
 
     fun observeTask(taskId: String): Flow<TaskEntity?> = taskDao.observeTask(taskId)
 
-    fun observeOverdue(today: LocalDate): Flow<List<TaskEntity>> = taskDao.observeOverdue(today)
+    fun observeOpenTasks(): Flow<List<TaskSummary>> = taskDao.observeOpenTasks()
 
-    fun observeForDay(day: LocalDate): Flow<List<TaskEntity>> = taskDao.observeForDay(day)
+    fun observeOverdue(today: LocalDate): Flow<List<TaskSummary>> = taskDao.observeOverdue(today)
+
+    fun observeForDay(day: LocalDate): Flow<List<TaskSummary>> = taskDao.observeForDay(day)
 
     fun observeProjectCount(projectId: String): Flow<Int> = taskDao.observeProjectCount(projectId)
 

@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
 import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.model.TaskSummary
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -18,16 +19,36 @@ interface TaskDao {
     fun observeActive(): Flow<List<TaskEntity>>
 
     @Query(
-        "SELECT * FROM tasks WHERE archivedAt IS NULL AND completedAt IS NULL " +
-            "AND dueDate IS NOT NULL AND dueDate < :today ORDER BY dueDate, sortKey",
+        "SELECT t.*, p.name AS projectName FROM tasks t " +
+            "INNER JOIN projects p ON p.id = t.projectId " +
+            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.completedAt IS NULL " +
+            "AND t.dueDate IS NOT NULL AND t.dueDate < :today " +
+            "ORDER BY t.dueDate, t.sortKey",
     )
-    fun observeOverdue(today: LocalDate): Flow<List<TaskEntity>>
+    fun observeOverdue(today: LocalDate): Flow<List<TaskSummary>>
 
+    /**
+     * Due or planned today. A task that is already overdue stays in the overdue
+     * list only, so one task never appears twice on the same screen.
+     */
     @Query(
-        "SELECT * FROM tasks WHERE archivedAt IS NULL AND completedAt IS NULL " +
-            "AND (dueDate = :day OR plannedDate = :day) ORDER BY sortKey",
+        "SELECT t.*, p.name AS projectName FROM tasks t " +
+            "INNER JOIN projects p ON p.id = t.projectId " +
+            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.completedAt IS NULL " +
+            "AND (t.dueDate = :day OR t.plannedDate = :day) " +
+            "AND (t.dueDate IS NULL OR t.dueDate >= :day) " +
+            "ORDER BY t.dueDate IS NULL, t.sortKey",
     )
-    fun observeForDay(day: LocalDate): Flow<List<TaskEntity>>
+    fun observeForDay(day: LocalDate): Flow<List<TaskSummary>>
+
+    /** Every open task, soonest deadline first, with no deadline last. */
+    @Query(
+        "SELECT t.*, p.name AS projectName FROM tasks t " +
+            "INNER JOIN projects p ON p.id = t.projectId " +
+            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.completedAt IS NULL " +
+            "ORDER BY t.dueDate IS NULL, t.dueDate, t.sortKey",
+    )
+    fun observeOpenTasks(): Flow<List<TaskSummary>>
 
     @Query("SELECT COUNT(*) FROM tasks WHERE projectId = :projectId AND archivedAt IS NULL")
     fun observeProjectCount(projectId: String): Flow<Int>

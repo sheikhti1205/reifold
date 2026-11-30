@@ -156,6 +156,30 @@ class ReiFoldDataTest {
     }
 
     @Test
+    fun overdueWorkKeepsItsProjectNameAndLeavesWithTheProject() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        val today = LocalDate.of(2026, 12, 1)
+        taskRepository.createTask(
+            projectId = project.id,
+            statusId = status.id,
+            title = "File the brief",
+            dueDate = today.minusDays(1),
+        )
+
+        val overdue = taskRepository.observeOverdue(today).first()
+        assertEquals(listOf("File the brief"), overdue.map { it.task.title })
+        assertEquals(listOf("Launch"), overdue.map { it.projectName })
+        assertTrue(taskRepository.observeForDay(today).first().isEmpty())
+        assertEquals(listOf("File the brief"), taskRepository.observeOpenTasks().first().map { it.task.title })
+
+        projectRepository.archiveProject(project.id)
+
+        assertTrue(taskRepository.observeOverdue(today).first().isEmpty())
+        assertTrue(taskRepository.observeOpenTasks().first().isEmpty())
+    }
+
+    @Test
     fun completedTasksLeaveTodayAndKeepTheirCompletionTime() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()
@@ -167,11 +191,13 @@ class ReiFoldDataTest {
             priority = Priority.HIGH,
             dueDate = today,
         )
-        assertEquals(listOf(task.id), taskRepository.observeForDay(today).first().map { it.id })
+        assertEquals(listOf(task.id), taskRepository.observeForDay(today).first().map { it.task.id })
+        assertEquals(listOf(task.id), taskRepository.observeOpenTasks().first().map { it.task.id })
 
         taskRepository.completeTask(task.id, statuses.last().id)
 
         assertTrue(taskRepository.observeForDay(today).first().isEmpty())
+        assertTrue(taskRepository.observeOpenTasks().first().isEmpty())
         val completed = taskRepository.observeTask(task.id).first()
         assertEquals(fixedInstant, completed?.completedAt)
         assertEquals(statuses.last().id, completed?.statusId)
@@ -183,6 +209,7 @@ class ReiFoldDataTest {
         assertNull(reopened?.completedAt)
         assertNull(reopened?.previousStatusId)
         assertEquals(statuses.first().id, reopened?.statusId)
+        assertEquals(listOf(task.id), taskRepository.observeOpenTasks().first().map { it.task.id })
     }
 
     private companion object {

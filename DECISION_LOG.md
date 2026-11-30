@@ -126,3 +126,30 @@ the store stays at version 1 while its tables settle. Versioned migrations and
 their tests start with the first published schema; until then a development
 install is reinstalled rather than upgraded. The device job clears app data
 before it checks the shell, so it always starts from a fresh database.
+
+## 2026-12-01: A due date is a day, not a moment
+
+The date picker reports UTC midnight, while a due date is stored as an epoch day
+and never moves with the zone. Both directions convert through UTC, so a day
+chosen in a zone west of Greenwich cannot slip to the day before.
+
+## 2026-12-01: Home shows a task in one module only
+
+Overdue means before today; a task that is due before today stays out of the
+today module even when it is also planned for today. Tasks of an archived project
+leave Home with the project, because archiving is meant to clear the workbench.
+
+## 2026-12-01: My Tasks is the flat list of open work
+
+The list reads every task of every unarchived project that is not archived or
+completed, soonest deadline first and undated work last. Finished work stays in
+its project, because a flat list of everything ever done stops being a workbench.
+Rows open their project rather than a second detail screen that does not exist
+yet.
+
+## 2026-12-01: One project screen over the calling screen
+
+Home and Work open a project over themselves through one navigator. Back closes
+the project and returns to the screen that opened it, before the app-level back
+leaves for Home. Keeping the rule in one place stops the two entry points from
+behaving differently.

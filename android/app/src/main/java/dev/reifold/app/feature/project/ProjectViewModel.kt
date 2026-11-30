@@ -12,6 +12,7 @@ import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.TaskRepository
+import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -73,11 +74,16 @@ class ProjectViewModel(
         initialValue = UiState(),
     )
 
-    fun addTask(title: String) {
+    fun addTask(title: String, dueDate: LocalDate?) {
         val statusId = statuses.value.firstOrNull()?.id ?: return
         viewModelScope.launch {
             try {
-                taskRepository.createTask(projectId, statusId, title)
+                taskRepository.createTask(
+                    projectId = projectId,
+                    statusId = statusId,
+                    title = title,
+                    dueDate = dueDate,
+                )
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {

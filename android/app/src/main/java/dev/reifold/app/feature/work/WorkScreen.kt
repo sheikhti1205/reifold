@@ -1,6 +1,5 @@
 package dev.reifold.app.feature.work
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
@@ -44,7 +44,7 @@ import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.data.model.ProjectSummary
 import dev.reifold.app.data.repository.ProjectRepository
-import dev.reifold.app.feature.project.ProjectScreen
+import dev.reifold.app.feature.project.ProjectNavigator
 
 /** The project directory: active projects first, archived ones below. */
 @Composable
@@ -55,78 +55,60 @@ fun WorkScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
-    var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
-    var openProjectName by rememberSaveable { mutableStateOf("") }
 
-    BackHandler(enabled = openProjectId != null) {
-        openProjectId = null
-    }
-
-    val projectId = openProjectId
-    if (projectId != null) {
-        ProjectScreen(
-            projectId = projectId,
-            projectName = openProjectName,
-            onBack = { openProjectId = null },
+    ProjectNavigator(modifier = modifier) { openProject ->
+        ScreenColumn(
+            title = stringResource(R.string.work_title),
+            supporting = stringResource(R.string.work_supporting),
             modifier = modifier,
-        )
-        return
-    }
-
-    ScreenColumn(
-        title = stringResource(R.string.work_title),
-        supporting = stringResource(R.string.work_supporting),
-        modifier = modifier,
-    ) {
-        message?.let {
-            MessageBanner(
-                text = stringResource(it.textRes),
-                onDismiss = viewModel::messageShown,
-            )
-        }
-        Module(
-            title = stringResource(R.string.work_projects),
-            action = {
-                TextButton(onClick = { creating = true }) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_add),
-                        contentDescription = null,
-                        modifier = Modifier.size(Spacing.xl),
-                    )
-                    Spacer(Modifier.width(Spacing.xs))
-                    Text(stringResource(R.string.work_new_project))
-                }
-            },
         ) {
-            when {
-                state.loading -> LoadingRow()
-                state.projects.isEmpty() -> ModuleMessage(
-                    title = stringResource(R.string.work_empty_title),
-                    body = stringResource(R.string.work_empty_body),
-                )
-                else -> ProjectList(
-                    projects = state.projects,
-                    actionLabel = R.string.work_archive_project,
-                    onOpen = { project ->
-                        openProjectId = project.project.id
-                        openProjectName = project.project.name
-                    },
-                    onAction = { viewModel.archive(it.project.id) },
+            message?.let {
+                MessageBanner(
+                    text = stringResource(it.textRes),
+                    onDismiss = viewModel::messageShown,
                 )
             }
-        }
-        Module(title = stringResource(R.string.work_archived)) {
-            when {
-                state.loading -> LoadingRow()
-                state.archived.isEmpty() -> ModuleMessage(
-                    title = stringResource(R.string.work_archive_empty_title),
-                    body = stringResource(R.string.work_archive_empty_body),
-                )
-                else -> ProjectList(
-                    projects = state.archived,
-                    actionLabel = R.string.work_restore_project,
-                    onAction = { viewModel.restore(it.project.id) },
-                )
+            Module(
+                title = stringResource(R.string.work_projects),
+                action = {
+                    TextButton(onClick = { creating = true }) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_add),
+                            contentDescription = null,
+                            modifier = Modifier.size(Spacing.xl),
+                        )
+                        Spacer(Modifier.width(Spacing.xs))
+                        Text(stringResource(R.string.work_new_project))
+                    }
+                },
+            ) {
+                when {
+                    state.loading -> LoadingRow(stringResource(R.string.work_loading))
+                    state.projects.isEmpty() -> ModuleMessage(
+                        title = stringResource(R.string.work_empty_title),
+                        body = stringResource(R.string.work_empty_body),
+                    )
+                    else -> ProjectList(
+                        projects = state.projects,
+                        actionLabel = R.string.work_archive_project,
+                        onOpen = { project -> openProject(project.project.id, project.project.name) },
+                        onAction = { viewModel.archive(it.project.id) },
+                    )
+                }
+            }
+            Module(title = stringResource(R.string.work_archived)) {
+                when {
+                    state.loading -> LoadingRow(stringResource(R.string.work_loading))
+                    state.archived.isEmpty() -> ModuleMessage(
+                        title = stringResource(R.string.work_archive_empty_title),
+                        body = stringResource(R.string.work_archive_empty_body),
+                    )
+                    else -> ProjectList(
+                        projects = state.archived,
+                        actionLabel = R.string.work_restore_project,
+                        onAction = { viewModel.restore(it.project.id) },
+                    )
+                }
             }
         }
     }
@@ -152,18 +134,6 @@ private val WorkViewModel.Message.textRes: Int
         WorkViewModel.Message.ArchiveFailed -> R.string.work_error_archive
         WorkViewModel.Message.RestoreFailed -> R.string.work_error_restore
     }
-
-@Composable
-private fun LoadingRow() {
-    Text(
-        text = stringResource(R.string.work_loading),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.lg, vertical = Spacing.lg),
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
 
 @Composable
 private fun ProjectList(

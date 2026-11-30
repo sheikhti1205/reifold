@@ -20,12 +20,20 @@ the browser prototype.
   fail the build below WCAG AA.
 - Folded-tile mark, adaptive launcher icon and themed-icon layer.
 - Emulator check for navigation, back behaviour and appearance persistence.
-- Work lists the stored projects with their open task counts, creates a project
-  in a dialog, and archives or restores one from its row. Opening a project shows
-  its tasks, adds one, and completes or reopens it by tapping the row. Completing
-  moves the task to the project's done status and reopening returns it to the
-  status it came from. The emulator check creates a project, adds a task,
-  completes it and archives the project before it tests back behaviour.
+- Work lists the stored projects with their task counts, creates a project in a
+  dialog, and archives or restores one from its row. Opening a project shows its
+  tasks, adds one with an optional due date, and completes or reopens it by
+  tapping the row. Completing moves the task to the project's done status and
+  reopening returns it to the status it came from.
+- Home reads the stored tasks: overdue work with its project and due date, then
+  work due or planned for today. A row opens the project the task lives in, and
+  the task leaves Home as soon as it is completed there.
+- My Tasks lists every open task from every project, soonest deadline first and
+  undated work last, with the project each task belongs to. Completed and
+  archived work drops out of the list.
+- The emulator check creates a project, adds a task due today, finds it on Home,
+  opens the project from Home, completes the task, reads the project's task count
+  and archives the project before it tests back behaviour.
 - Local store for the canonical task model: one workspace, projects with their
   own statuses, tasks, checklists, tags, custom fields, saved views, activity and
   reminders. Repositories are the only write path, and project creation writes

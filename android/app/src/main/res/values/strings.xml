@@ -18,6 +18,11 @@
     <string name="home_today">Today</string>
     <string name="home_empty_title">Nothing needs your attention</string>
     <string name="home_empty_body">Tasks due or planned for today appear here until you finish them.</string>
+    <string name="home_loading">Loading today's work</string>
+    <string name="task_meta_due">%1$s, due %2$s</string>
+    <string name="task_due_set">Set due date</string>
+    <string name="task_due_value">Due %1$s</string>
+    <string name="task_due_clear">Clear date</string>
 
     <string name="work_title">Work</string>
     <string name="work_supporting">Your projects, their statuses and their views.</string>
@@ -61,7 +66,8 @@
     <string name="my_tasks_supporting">Every task you have, across all projects.</string>
     <string name="my_tasks_all">All tasks</string>
     <string name="my_tasks_empty_title">No tasks yet</string>
-    <string name="my_tasks_empty_body">Tasks from every project appear here, grouped by when they are due.</string>
+    <string name="my_tasks_empty_body">Tasks from every project appear here, with the project each one belongs to.</string>
+    <string name="my_tasks_loading">Loading tasks</string>
 
     <string name="inbox_title">Inbox</string>
     <string name="inbox_supporting">What changed, newest first.</string>
@@ -99,4 +105,5 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_back">Back</string>
+    <string name="action_set">Set</string>
 </resources>
