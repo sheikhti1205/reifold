@@ -345,7 +345,7 @@ function commit(io, command, flags, target, source, next, change, message) {
     change,
     workspace: next,
   };
-  const text = target
+  const summaryText = target
     ? `${message} Revision ${from} to ${next.revision}. Wrote ${out}.\n`
     : `${message} Revision ${from} to ${next.revision} (dry run, not saved). Add --apply --out <file> or --apply --in-place to write.\n`;
   return { json, text };
@@ -550,7 +550,7 @@ function commandImport(io, filename, flags) {
       warnings: preview.warnings,
       workspace: preview.workspace,
     },
-    text,
+    text: summaryText,
   };
 }
 
