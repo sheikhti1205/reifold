@@ -1,8 +1,12 @@
-# Reifold
+# ReiFold web prototype
 
-Reifold is a local-first project workspace. Tasks, measurements, send-cost points, a
-release gate and an activity history live in one JSON document that the browser app and
-the command-line tool share.
+This folder is the browser prototype of ReiFold: a local-first project workspace. Tasks,
+measurements, send-cost points, a release gate and an activity history live in one JSON
+document that the browser app and the command-line tool share.
+
+The prototype documents the product idea and runs as a demo. The native Android
+application described in `../docs/` is the shipping product and does not reuse this
+JSON storage model.
 
 There is no build step and no runtime dependency. `app/model.js` holds the workspace
 rules and loads both as a browser global (`ReifoldModel`) and as a CommonJS module.
