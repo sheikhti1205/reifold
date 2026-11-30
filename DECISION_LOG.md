@@ -192,3 +192,18 @@ task screen is also where they come back, so restore sits next to the state it
 reverses instead of in a separate archive browser. A confirmation guards archive
 only: restore needs no warning because it removes nothing. Deleting a task is not
 offered yet, because there is no trash to recover it from.
+
+## 2026-12-01: A project remembers the layout it was left in
+
+A project's view is created the first time its screen opens, under a lock and
+inside a transaction, so a first draw and a first tap cannot each write one. Its
+typed layout column is what the screen and the store read; the versioned settings
+object is written with it in the same repository call, so the two cannot be
+updated by different code paths.
+
+The switch sits beside the project's name because it changes the whole module
+rather than one row. Board keeps a column for every status in the project's own
+order, including an empty one, so the board says where work is not as well as
+where it is, and the columns scroll sideways while the page still scrolls down.
+Both layouts read the same task stream and the same completion toggle, so a
+completion on the board is the same write as one in the list.

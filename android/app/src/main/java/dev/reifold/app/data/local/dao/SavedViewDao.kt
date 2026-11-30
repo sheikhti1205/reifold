@@ -22,6 +22,12 @@ interface SavedViewDao {
     @Query("SELECT * FROM saved_views WHERE id = :id")
     suspend fun find(id: String): SavedViewEntity?
 
+    @Query(
+        "SELECT * FROM saved_views WHERE projectId = :projectId " +
+            "ORDER BY isDefault DESC, sortOrder, name LIMIT 1",
+    )
+    suspend fun findForProject(projectId: String): SavedViewEntity?
+
     @Upsert
     suspend fun upsert(view: SavedViewEntity)
 

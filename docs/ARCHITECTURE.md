@@ -87,6 +87,12 @@ the first release). Saving, saving as new, resetting and discarding are separate
 actions. Temporary filters do not overwrite a saved default until the user saves
 them. Deleting a view never deletes tasks.
 
+A project's default view is created the first time its screen opens, so a layout
+always exists instead of being invented while drawing. The project screen changes
+that view's layout between List and Board, and the choice is stored on the view,
+so reopening the project draws the layout it was left in. Filters, sorting,
+grouping and further saved views are not built yet, so no control offers them.
+
 ### View engine
 
 A view is a query plus a presentation definition over canonical tasks. The full

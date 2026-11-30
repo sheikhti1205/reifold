@@ -9,6 +9,7 @@ import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
 import kotlinx.coroutines.CoroutineScope
@@ -42,6 +43,13 @@ class AppContainer(context: Context) {
         taskDao = database.taskDao(),
         activity = activityRecorder,
         defaultStatuses = defaultStatuses(),
+    )
+
+    val savedViewRepository = SavedViewRepository(
+        savedViewDao = database.savedViewDao(),
+        projectDao = database.projectDao(),
+        transactor = RoomTransactor(database),
+        defaultViewName = applicationContext.getString(R.string.project_tasks),
     )
 
     val taskRepository = TaskRepository(

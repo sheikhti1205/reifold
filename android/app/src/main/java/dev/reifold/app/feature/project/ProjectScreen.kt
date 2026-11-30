@@ -18,22 +18,26 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.LayoutSwitch
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
+import dev.reifold.app.core.design.components.SectionHeader
 import dev.reifold.app.core.design.components.TaskDialog
 import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.components.taskMeta
 import dev.reifold.app.core.design.theme.Spacing
+import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.feature.task.TaskNavigator
 
 /**
- * One project and its tasks, in the order they were added. A row opens the task;
- * its checkbox completes it without leaving the list.
+ * One project and its tasks, in the layout its view was last left in. A row opens
+ * the task; its checkbox completes it without leaving the list. The layout switch
+ * sits beside the project's name because it changes how the whole module draws.
  */
 @Composable
 fun ProjectScreen(
@@ -66,6 +70,17 @@ fun ProjectScreen(
         null
     }
 
+    val layoutAction: (@Composable () -> Unit)? = if (state.loading) {
+        null
+    } else {
+        {
+            LayoutSwitch(
+                layout = state.layout,
+                onSelect = viewModel::setLayout,
+            )
+        }
+    }
+
     TaskNavigator(modifier = modifier) { openTask ->
         ScreenColumn(
             title = state.name.ifEmpty { projectName },
@@ -79,6 +94,7 @@ fun ProjectScreen(
                 )
             },
             onBack = onBack,
+            action = layoutAction,
             modifier = modifier,
         ) {
             message?.let {
@@ -87,35 +103,51 @@ fun ProjectScreen(
                         when (it) {
                             ProjectViewModel.Message.CreateFailed -> R.string.project_error_create
                             ProjectViewModel.Message.UpdateFailed -> R.string.project_error_update
+                            ProjectViewModel.Message.ViewFailed -> R.string.view_error_save
                         },
                     ),
                     onDismiss = viewModel::messageShown,
                 )
             }
-            Module(
-                title = stringResource(R.string.project_tasks),
-                action = addAction,
-            ) {
-                when {
-                    state.loading -> LoadingRow(stringResource(R.string.project_loading))
-                    state.tasks.isEmpty() -> ModuleMessage(
-                        title = stringResource(R.string.project_empty_title),
-                        body = stringResource(R.string.project_empty_body),
-                    )
-                    else -> state.tasks.forEachIndexed { index, row ->
-                        if (index > 0) {
-                            RowSeparator()
-                        }
-                        TaskRow(
-                            title = row.task.title,
-                            meta = taskMeta(row.statusName, row.task.dueDate),
-                            completed = row.task.completedAt != null,
-                            onOpen = { openTask(row.task.id) },
-                            onToggle = { viewModel.toggle(row.task) },
+
+            val tasksTitle = state.viewName.ifEmpty { stringResource(R.string.project_tasks) }
+
+            when (state.layout) {
+                LayoutType.LIST -> Module(
+                    title = tasksTitle,
+                    action = addAction,
+                ) {
+                    when {
+                        state.loading -> LoadingRow(stringResource(R.string.project_loading))
+                        state.tasks.isEmpty() -> ModuleMessage(
+                            title = stringResource(R.string.project_empty_title),
+                            body = stringResource(R.string.project_empty_body),
                         )
+                        else -> state.tasks.forEachIndexed { index, row ->
+                            if (index > 0) {
+                                RowSeparator()
+                            }
+                            TaskRow(
+                                title = row.task.title,
+                                meta = taskMeta(row.statusName, row.task.dueDate),
+                                completed = row.task.completedAt != null,
+                                onOpen = { openTask(row.task.id) },
+                                onToggle = { viewModel.toggle(row.task) },
+                            )
+                        }
                     }
                 }
+
+                LayoutType.BOARD -> {
+                    SectionHeader(title = tasksTitle, action = addAction)
+                    ProjectBoard(
+                        columns = state.columns,
+                        onOpen = openTask,
+                        onToggle = viewModel::toggle,
+                    )
+                }
             }
+
             if (state.archived.isNotEmpty()) {
                 Module(title = stringResource(R.string.project_archived)) {
                     state.archived.forEachIndexed { index, row ->

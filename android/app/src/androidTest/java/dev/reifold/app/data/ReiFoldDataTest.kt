@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.DefaultStatus
+import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.ReiFoldDatabase
@@ -13,6 +14,7 @@ import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
 import java.time.Clock
@@ -21,6 +23,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -42,6 +45,7 @@ class ReiFoldDataTest {
     private lateinit var workspaceRepository: WorkspaceRepository
     private lateinit var projectRepository: ProjectRepository
     private lateinit var taskRepository: TaskRepository
+    private lateinit var savedViewRepository: SavedViewRepository
     private lateinit var activityRepository: ActivityRepository
     private lateinit var workspaceId: String
 
@@ -76,6 +80,13 @@ class ReiFoldDataTest {
             taskDao = database.taskDao(),
             projectDao = database.projectDao(),
             activity = activityRecorder,
+            clock = clock,
+        )
+        savedViewRepository = SavedViewRepository(
+            savedViewDao = database.savedViewDao(),
+            projectDao = database.projectDao(),
+            transactor = RoomTransactor(database),
+            defaultViewName = "Tasks",
             clock = clock,
         )
         activityRepository = ActivityRepository(database.activityDao())
@@ -302,6 +313,45 @@ class ReiFoldDataTest {
         assertEquals(
             listOf("File the brief", "File the brief"),
             events.take(2).map { it.subject },
+        )
+    }
+
+    @Test
+    fun aProjectKeepsItsViewAndItsLayout() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        val task = taskRepository.createTask(
+            projectId = project.id,
+            statusId = status.id,
+            title = "Write the brief",
+        )
+
+        val first = savedViewRepository.ensureView(project.id)
+        val second = savedViewRepository.ensureView(project.id)
+
+        assertEquals(first.id, second.id)
+        assertEquals(LayoutType.LIST, second.layoutType)
+        assertEquals("Tasks", second.name)
+        assertEquals(
+            listOf(first.id),
+            savedViewRepository.observeViews(project.id).first().map { it.id },
+        )
+
+        savedViewRepository.setLayout(first.id, LayoutType.BOARD)
+
+        val reopened = savedViewRepository.ensureView(project.id)
+        assertEquals(LayoutType.BOARD, reopened.layoutType)
+        assertEquals(
+            LayoutType.BOARD,
+            LayoutType.valueOf(JSONObject(reopened.configJson).getString("layout")),
+        )
+
+        val view = savedViewRepository.observeViews(project.id).first().single()
+        assertEquals(LayoutType.BOARD, view.layoutType)
+
+        assertEquals(
+            listOf(task.id),
+            taskRepository.observeTasks(project.id).first().map { it.id },
         )
     }
 

@@ -39,12 +39,17 @@ the browser prototype.
   goes. It leaves Home, My Tasks and the project list, waits in the project's
   Archived module, and returns from there with Restore. Both moves write an
   activity line.
+- A project draws its tasks as a list or as a board, chosen beside the project's
+  name. A board keeps one column per status in the project's own order, counts
+  each column and still shows an empty one. The choice is stored with the
+  project's view, so the project reopens in the layout it was left in.
 - Inbox reads the changes the app recorded, newest first and grouped by day.
   Creating, completing, reopening, archiving and deleting a task, and creating,
   renaming, archiving, restoring or deleting a project, each write one line with
   the title or name it had at the time. The line is written with the change in
   one transaction, so history cannot disagree with the store.
-- The emulator check creates a project, adds a task due today, finds it on Home,
+- The emulator check creates a project, adds a task due today, switches the
+  project to the board and checks the layout is kept, finds the task on Home,
   opens the task, archives it, finds it under the project's Archived module,
   restores it, completes it from its own screen, reads the project's task count,
   archives the project, then finds the task, the restore and the archive in Inbox
@@ -56,7 +61,8 @@ the browser prototype.
 - Device tests for the storage rules: a personal workspace is created once,
   archiving is reversible, deleting a project takes its tasks with it, a task
   cannot borrow another project's status, a status holding tasks cannot be
-  deleted, and a date-only deadline does not move.
+  deleted, a date-only deadline does not move, and a project's view is created
+  once and keeps its layout.
 - Android auto-backup is off, so the task database is not uploaded off the
   device by the platform.
 

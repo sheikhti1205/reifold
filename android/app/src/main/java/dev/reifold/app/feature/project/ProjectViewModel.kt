@@ -7,10 +7,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.reifold.app.ReiFoldApplication
+import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.local.entity.SavedViewEntity
 import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
@@ -23,14 +26,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * One project: its name and its tasks. Completion moves a task to the project's
- * done status and remembers where it came from, so reopening puts it back there
- * instead of guessing.
+ * One project: its name, its tasks, and the layout its view is drawn in. Completion
+ * moves a task to the project's done status and remembers where it came from, so
+ * reopening puts it back there instead of guessing.
  */
 class ProjectViewModel(
     private val projectId: String,
     private val projectRepository: ProjectRepository,
     private val taskRepository: TaskRepository,
+    private val savedViewRepository: SavedViewRepository,
 ) : ViewModel() {
 
     data class TaskRow(
@@ -38,35 +42,68 @@ class ProjectViewModel(
         val statusName: String,
     )
 
+    /** One status column of the board, in the order the project lists its statuses. */
+    data class BoardColumn(
+        val name: String,
+        val rows: List<TaskRow>,
+    )
+
     data class UiState(
         val loading: Boolean = true,
         val name: String = "",
+        val viewName: String = "",
+        val layout: LayoutType = LayoutType.LIST,
         val tasks: List<TaskRow> = emptyList(),
+        val columns: List<BoardColumn> = emptyList(),
         val archived: List<TaskRow> = emptyList(),
         val canAddTask: Boolean = false,
     )
 
-    enum class Message { CreateFailed, UpdateFailed }
+    enum class Message { CreateFailed, UpdateFailed, ViewFailed }
 
     private val messages = MutableStateFlow<Message?>(null)
     private val statuses: StateFlow<List<ProjectStatusEntity>> = projectRepository
         .observeStatuses(projectId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    private val views: StateFlow<List<SavedViewEntity>> = savedViewRepository
+        .observeViews(projectId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val message: StateFlow<Message?> = messages.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            try {
+                savedViewRepository.ensureView(projectId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.ViewFailed
+            }
+        }
+    }
 
     val state: StateFlow<UiState> = combine(
         projectRepository.observeProject(projectId),
         taskRepository.observeTasks(projectId),
         taskRepository.observeArchivedTasks(projectId),
         statuses,
-    ) { project, tasks, archivedTasks, statusList ->
+        views,
+    ) { project, tasks, archivedTasks, statusList, viewList ->
         val names = statusList.associate { it.id to it.name }
+        val rows = tasks.map { task ->
+            TaskRow(task = task, statusName = names[task.statusId].orEmpty())
+        }
+        val byStatus = rows.groupBy { it.task.statusId }
+        val view = viewList.firstOrNull { it.isDefault } ?: viewList.firstOrNull()
         UiState(
             loading = false,
             name = project?.name.orEmpty(),
-            tasks = tasks.map { task ->
-                TaskRow(task = task, statusName = names[task.statusId].orEmpty())
+            viewName = view?.name.orEmpty(),
+            layout = view?.layoutType ?: LayoutType.LIST,
+            tasks = rows,
+            columns = statusList.map { status ->
+                BoardColumn(name = status.name, rows = byStatus[status.id].orEmpty())
             },
             archived = archivedTasks.map { task ->
                 TaskRow(task = task, statusName = names[task.statusId].orEmpty())
@@ -118,6 +155,19 @@ class ProjectViewModel(
         }
     }
 
+    fun setLayout(layout: LayoutType) {
+        viewModelScope.launch {
+            try {
+                val view = savedViewRepository.ensureView(projectId)
+                savedViewRepository.setLayout(view.id, layout)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.ViewFailed
+            }
+        }
+    }
+
     fun messageShown() {
         messages.value = null
     }
@@ -130,6 +180,7 @@ class ProjectViewModel(
                     projectId = projectId,
                     projectRepository = application.container.projectRepository,
                     taskRepository = application.container.taskRepository,
+                    savedViewRepository = application.container.savedViewRepository,
                 )
             }
         }

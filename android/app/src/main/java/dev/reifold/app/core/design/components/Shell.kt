@@ -92,13 +92,7 @@ fun Module(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(modifier = Modifier.weight(1f)) { SectionLabel(title) }
-            action?.invoke()
-        }
+        SectionHeader(title = title, action = action)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -107,6 +101,25 @@ fun Module(
         ) {
             Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
+    }
+}
+
+/**
+ * The line above a group: its label and, at most, the one action that applies to
+ * the group. Used by modules and by content that carries its own surface.
+ */
+@Composable
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.weight(1f)) { SectionLabel(title) }
+        action?.invoke()
     }
 }
 
