@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -86,13 +87,14 @@ fun Module(
     title: String,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
+    detail: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        SectionHeader(title = title, action = action)
+        SectionHeader(title = title, action = action, detail = detail)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
@@ -105,20 +107,35 @@ fun Module(
 }
 
 /**
- * The line above a group: its label and, at most, the one action that applies to
- * the group. Used by modules and by content that carries its own surface.
+ * The line above a group: its label, an optional count that belongs to the label,
+ * and at most the one action that applies to the group. Used by modules and by
+ * content that carries its own surface.
  */
 @Composable
 fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null,
+    detail: String? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(modifier = Modifier.weight(1f)) { SectionLabel(title) }
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionLabel(title)
+            if (detail != null) {
+                Spacer(Modifier.width(Spacing.xs))
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         action?.invoke()
     }
 }
