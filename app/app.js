@@ -314,7 +314,7 @@
          ${button('cloud-sign-out', 'Sign out', 'close', true)}`
       : button('use-cloud', 'Use Supabase workspace', 'settings', true);
     return `<section class="panel"><h2>Storage mode</h2>
-      <p><strong>${cloudWorkspace ? 'Supabase' : 'Local files'}</strong> is active. Switching storage keeps the two workspaces separate.</p>
+      <p>Active workspace: <strong>${cloudWorkspace ? 'Supabase' : 'Local files'}</strong>. Switching storage keeps the two workspaces separate.</p>
       <div class="form-actions">${actions}</div></section>`;
   }
 
@@ -385,6 +385,7 @@
       if (session) await loadCloud(session);
       else if (credentials) throw new Error('Sign-in did not return a session.');
       else showControls('Sign in to Reifold', `<form class="detail-body" data-form="cloud-sign-in">
+        <p>Use the email and password set up for your Reifold workspace.</p>
         <div class="form-grid">
           <label>Email<input name="email" type="email" autocomplete="username" required></label>
           <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
