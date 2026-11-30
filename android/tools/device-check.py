@@ -69,7 +69,9 @@ def centre(node):
 
 
 def expect(text, message):
-    if find(dump(), text) is None:
+    tree = dump()
+    if find(tree, text) is None:
+        capture_failure(message)
         raise SystemExit(f"missing {message}: {text!r}")
     print(f"ok: {message}", flush=True)
 
@@ -126,6 +128,25 @@ def screenshot(name):
     with open(path, "wb") as handle:
         handle.write(adb("exec-out", "screencap", "-p", binary=True))
     print(f"captured: {path}")
+
+
+def capture_failure(message):
+    """Leave the screen, hierarchy and logcat behind so a failure is diagnosable."""
+    name = re.sub(r"[^a-z0-9]+", "-", message.lower()).strip("-")
+    tree = dump()
+    os.makedirs(OUT, exist_ok=True)
+    with open(os.path.join(OUT, f"failure-{name}.xml"), "w", encoding="utf-8") as handle:
+        handle.write(ET.tostring(tree, encoding="unicode"))
+
+    texts = [text_of(node) for node in tree.iter("node") if text_of(node)]
+    print("visible text: " + " | ".join(texts), flush=True)
+    screenshot(f"failure-{name}")
+
+    logcat = adb("logcat", "-d", "-t", "500")
+    with open(os.path.join(OUT, f"failure-{name}-logcat.txt"), "w", encoding="utf-8") as handle:
+        handle.write(logcat)
+    print("logcat tail:", flush=True)
+    print("\n".join(logcat.strip().splitlines()[-40:]), flush=True)
 
 
 def resumed_activity():
