@@ -40,12 +40,12 @@ instead of the earlier indigo grid. The prototype keeps its own palette until a
 dedicated migration pass, because its surfaces, type and radii predate the
 Crease scale.
 
-## 2026-12-01: Handoff v1.5 adopted
+## 2026-12-01: The rules for contributing live in the product pages
 
-The product, design and engineering rules in this repository follow handoff
-v1.5. The research and design gate precedes production UI, Phase 0 precedes
-Phase 1, and the copy, visual and quality gates in `AGENTS.md` apply to every
-change.
+Scope, architecture, design and copy rules belong in `docs/`, where a
+contributor reads them with the rest of the specification. They are not kept in
+a separate instruction file, and the copy rules are checked by CI rather than by
+memory.
 
 ## 2026-12-01: Four accents, primary roles only
 
