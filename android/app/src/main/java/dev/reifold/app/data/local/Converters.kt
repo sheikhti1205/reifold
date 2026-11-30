@@ -38,7 +38,7 @@ class Converters {
     fun timeToSecondOfDay(value: LocalTime?): Int? = value?.toSecondOfDay()
 
     @TypeConverter
-    fun secondOfDayToTime(value: Int?): LocalTime? = value?.let(LocalTime::ofSecondOfDay)
+    fun secondOfDayToTime(value: Int?): LocalTime? = value?.let { LocalTime.ofSecondOfDay(it.toLong()) }
 
     @TypeConverter
     fun fromWorkspaceKind(value: WorkspaceKind): String = value.name
