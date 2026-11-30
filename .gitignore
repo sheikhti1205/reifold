@@ -10,3 +10,13 @@ reifold-backup.json
 reifold-tasks.csv
 reifold-activity.json
 reifold-recovery.json
+
+# Android build output and local machine configuration
+local.properties
+.gradle/
+.kotlin/
+android/**/build/
+android/build/
+
+# Local research captures and private working material
+artifacts/
