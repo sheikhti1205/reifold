@@ -2,12 +2,15 @@ package dev.reifold.app.core.design.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -16,9 +19,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.reifold.app.R
 import dev.reifold.app.core.design.theme.Spacing
+
+/** Widest a page column gets; longer lines are harder to read. */
+internal val PageMaxWidth = 760.dp
+
+/** Phone, medium and expanded gutters from the design system. */
+internal fun pageGutter(width: Dp): Dp = when {
+    width >= 840.dp -> Spacing.xxxl
+    width >= 600.dp -> Spacing.xxl
+    else -> Spacing.lg
+}
 
 /**
  * The one workspace this build has. It states which workspace the screen
@@ -26,31 +40,37 @@ import dev.reifold.app.core.design.theme.Spacing
  */
 @Composable
 fun WorkspaceBar(modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        ) {
-            BrandMark(size = Spacing.xl)
-            Text(
-                text = stringResource(R.string.workspace_personal),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(R.string.workspace_local),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val gutter = pageGutter(maxWidth)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = PageMaxWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = gutter, vertical = Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                ) {
+                    BrandMark(size = Spacing.xl)
+                    Text(
+                        text = stringResource(R.string.workspace_personal),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = stringResource(R.string.workspace_local),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            HorizontalDivider(
+                thickness = 1.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
             )
         }
-        HorizontalDivider(
-            thickness = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
     }
 }
 

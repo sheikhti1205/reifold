@@ -69,6 +69,13 @@ The shell has no search field and no create button yet. Both would be controls
 that do nothing until the task store exists, and the quality gate forbids
 presenting a control that has no behaviour. They arrive with Phase 1.
 
+## 2026-12-01: Density arrives with the lists
+
+The appearance settings cover theme and accent because both change the shell
+immediately. Row density only means something once task rows exist, so it ships
+with the lists in Phase 1 instead of sitting in You as a switch with no visible
+effect.
+
 ## 2026-12-01: Window insets belong to the shell
 
 `NavigationSuiteScaffold` consumes the navigation bar inset but not the status
