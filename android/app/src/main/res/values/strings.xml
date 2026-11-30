@@ -27,6 +27,21 @@
     <string name="work_archived">Archived</string>
     <string name="work_archive_empty_title">Nothing archived</string>
     <string name="work_archive_empty_body">Archived projects stay here until you restore or delete them.</string>
+    <string name="work_loading">Loading projects</string>
+    <string name="work_new_project">New project</string>
+    <string name="work_project_name">Name</string>
+    <string name="work_create">Create</string>
+    <string name="work_project_actions">Actions for %1$s</string>
+    <string name="work_archive_project">Archive project</string>
+    <string name="work_restore_project">Restore project</string>
+    <string name="work_project_no_tasks">No tasks</string>
+    <plurals name="work_project_task_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+    <string name="work_error_create">Could not create the project. Try again.</string>
+    <string name="work_error_archive">Could not archive the project. Try again.</string>
+    <string name="work_error_restore">Could not restore the project. Try again.</string>
 
     <string name="my_tasks_title">My Tasks</string>
     <string name="my_tasks_supporting">Every task you have, across all projects.</string>
@@ -66,4 +81,7 @@
     <string name="status_blocked">Blocked</string>
     <string name="status_in_review">In review</string>
     <string name="status_done">Done</string>
+
+    <string name="action_cancel">Cancel</string>
+    <string name="action_dismiss">Dismiss</string>
 </resources>

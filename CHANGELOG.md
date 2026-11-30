@@ -20,6 +20,19 @@ the browser prototype.
   fail the build below WCAG AA.
 - Folded-tile mark, adaptive launcher icon and themed-icon layer.
 - Emulator check for navigation, back behaviour and appearance persistence.
+- Work lists the stored projects with their open task counts, creates a project
+  in a dialog, and archives or restores one from its row. The emulator check
+  creates and archives a project before it tests back behaviour.
+- Local store for the canonical task model: one workspace, projects with their
+  own statuses, tasks, checklists, tags, custom fields, saved views, activity and
+  reminders. Repositories are the only write path, and project creation writes
+  its statuses in one transaction.
+- Device tests for the storage rules: a personal workspace is created once,
+  archiving is reversible, deleting a project takes its tasks with it, a task
+  cannot borrow another project's status, a status holding tasks cannot be
+  deleted, and a date-only deadline does not move.
+- Android auto-backup is off, so the task database is not uploaded off the
+  device by the platform.
 
 ### Browser prototype
 

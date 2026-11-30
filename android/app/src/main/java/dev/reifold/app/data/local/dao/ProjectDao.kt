@@ -6,6 +6,7 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.model.ProjectSummary
 import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 
@@ -20,6 +21,21 @@ interface ProjectDao {
 
     @Query("SELECT * FROM projects WHERE archivedAt IS NOT NULL ORDER BY archivedAt DESC")
     fun observeArchived(): Flow<List<ProjectEntity>>
+
+    @Query(
+        "SELECT p.*, (SELECT COUNT(*) FROM tasks t " +
+            "WHERE t.projectId = p.id AND t.archivedAt IS NULL) AS activeTaskCount " +
+            "FROM projects p WHERE p.archivedAt IS NULL " +
+            "ORDER BY p.isStarred DESC, p.sortKey, p.name",
+    )
+    fun observeActiveSummaries(): Flow<List<ProjectSummary>>
+
+    @Query(
+        "SELECT p.*, (SELECT COUNT(*) FROM tasks t " +
+            "WHERE t.projectId = p.id AND t.archivedAt IS NULL) AS activeTaskCount " +
+            "FROM projects p WHERE p.archivedAt IS NOT NULL ORDER BY p.archivedAt DESC",
+    )
+    fun observeArchivedSummaries(): Flow<List<ProjectSummary>>
 
     @Query("SELECT * FROM projects WHERE id = :id")
     fun observeProject(id: String): Flow<ProjectEntity?>

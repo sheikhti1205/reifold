@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Prove the Phase 0 shell on a real emulator.
+"""Prove the shell on a real emulator.
 
-Checks launch, every top-level destination, back behaviour, and that the theme
-and accent survive a process restart. Screenshots are written to device-screens
-so the run can be reviewed.
+Checks launch, every top-level destination, creating a project, archiving it,
+back behaviour, and that the theme and accent survive a process restart.
+Screenshots are written to device-screens so the run can be reviewed.
 """
 
 import os
@@ -72,6 +72,14 @@ def centre(node):
 
 def expect(text, message):
     tree = dump()
+    if find(tree, text) is None:
+        capture_failure(message)
+        raise SystemExit(f"missing {message}: {text!r}")
+    print(f"ok: {message}", flush=True)
+
+
+def expect_revealed(text, message):
+    tree = reveal(text)
     if find(tree, text) is None:
         capture_failure(message)
         raise SystemExit(f"missing {message}: {text!r}")
@@ -157,6 +165,41 @@ def resumed_activity():
     return match.group(1) if match else ""
 
 
+def keyboard_shown():
+    return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
+def tap_node(node):
+    point = centre(node)
+    if point is None:
+        raise SystemExit("the target has no bounds")
+    adb("shell", "input", "tap", str(point[0]), str(point[1]))
+
+
+def create_project(name):
+    tap_text("New project")
+    tree = dump()
+    fields = [node for node in tree.iter("node") if node.get("class") == "android.widget.EditText"]
+    if not fields:
+        raise SystemExit("the new project dialog has no name field")
+    tap_node(fields[0])
+    time.sleep(0.5)
+    adb("shell", "input", "text", name)
+    time.sleep(0.5)
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.5)
+    tap_text("Create")
+
+
+def project_actions(name):
+    tree = dump()
+    buttons = [node for node in tree.iter("node") if f"Actions for {name}" in (node.get("content-desc") or "")]
+    if not buttons:
+        raise SystemExit(f"no actions control for {name!r}")
+    tap_node(buttons[0])
+
+
 def launch():
     adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     time.sleep(2)
@@ -205,6 +248,18 @@ def main():
 
     tap_navigation("Work")
     expect("No projects yet", "Work after restart")
+
+    create_project("Launch")
+    expect("Launch", "the created project")
+    expect("No tasks", "the project's task count")
+    screenshot("08-work-new-project")
+
+    project_actions("Launch")
+    tap_text("Archive project")
+    expect("No projects yet", "archived project left the active list")
+    expect_revealed("Launch", "the archived project")
+    screenshot("09-work-archived")
+
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     expect("Nothing is overdue", "back returns to Home")
@@ -214,7 +269,7 @@ def main():
         raise SystemExit("back did not leave the app from Home")
     print("ok: back returns Home, then leaves the app")
 
-    print("PASS: Phase 0 shell checks")
+    print("PASS: shell and project checks")
 
 
 if __name__ == "__main__":

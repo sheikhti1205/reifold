@@ -87,4 +87,27 @@ Screens then work from a 24dp top gutter on every window size.
 `android-device.yml` builds the debug APK, installs it on a Pixel 6 emulator,
 visits every destination, checks that back returns to Home and then leaves the
 app, and proves that the theme and accent survive a restart. Screenshots are
-uploaded for review.
+uploaded for review. The same job runs the Room tests, so storage rules are
+proven on a device rather than in memory.
+
+## 2026-12-01: Room through KSP, with no dependency injection framework
+
+KSP 2.3.14 and Room 2.8.5 generate the schema against Kotlin 2.4.21 and AGP
+9.5.0. KSP versions are no longer tied to a Kotlin version, so the plugin can
+move independently of the compiler. Hilt is not used: the application owns a
+small container and passes repositories to ViewModels, which keeps the object
+graph readable and adds no code generation for four dependencies.
+
+## 2026-12-01: The task store stays on the device
+
+`android:allowBackup` is off. Platform backup would copy the task database to the
+user's cloud storage without the user choosing it, which contradicts the promise
+that personal data stays on the device. Versioned export and restore in Phase 1
+is the supported way to move data.
+
+## 2026-12-01: A task's status must belong to its project
+
+The database enforces that a task points at a real status, and the repository
+enforces that the status belongs to the task's project, because a foreign key
+alone cannot compare the two project columns. Deleting a status that still holds
+tasks is refused instead of silently moving or deleting those tasks.

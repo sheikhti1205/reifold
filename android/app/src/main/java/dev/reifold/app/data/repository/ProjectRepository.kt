@@ -6,6 +6,7 @@ import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.model.ProjectSummary
 import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,10 @@ class ProjectRepository(
     fun observeActiveProjects(): Flow<List<ProjectEntity>> = projectDao.observeActive()
 
     fun observeArchivedProjects(): Flow<List<ProjectEntity>> = projectDao.observeArchived()
+
+    fun observeActiveSummaries(): Flow<List<ProjectSummary>> = projectDao.observeActiveSummaries()
+
+    fun observeArchivedSummaries(): Flow<List<ProjectSummary>> = projectDao.observeArchivedSummaries()
 
     fun observeProject(projectId: String): Flow<ProjectEntity?> = projectDao.observeProject(projectId)
 
