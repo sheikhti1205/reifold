@@ -41,6 +41,8 @@ optional cloud mode.
 - [`docs/CONTENT.md`](docs/CONTENT.md): interface copy rules and the checks that
   enforce them.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): phases, scope and completion gates.
+- [`PROGRESS.md`](PROGRESS.md), [`DECISION_LOG.md`](DECISION_LOG.md) and
+  [`CHANGELOG.md`](CHANGELOG.md): current state, decisions and changes.
 
 ## Status
 

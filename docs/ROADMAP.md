@@ -72,6 +72,11 @@ Shared workspaces, membership and roles, comments and mentions, and cloud sync
 behind the same repository boundary. Separate backend project, separate security
 review, and an explicit opt-in migration from a personal to a team workspace.
 
+## Phase 4: Optional expansion
+
+Attachments, comments, notes, templates, automation, integrations, time tracking
+and insights, each added only when pilot evidence justifies it.
+
 ## Not planned
 
 Documents, whiteboards, AI features, and web or desktop clients. The remaining
