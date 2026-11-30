@@ -115,13 +115,15 @@ class ReiFoldDataTest {
     }
 
     @Test
-    fun aTaskCannotUseAStatusFromAnotherProject() = runBlocking {
-        val first = projectRepository.createProject(workspaceId, "First")
-        val second = projectRepository.createProject(workspaceId, "Second")
-        val foreignStatus = projectRepository.observeStatuses(second.id).first().first()
+    fun aTaskCannotUseAStatusFromAnotherProject() {
+        runBlocking {
+            val first = projectRepository.createProject(workspaceId, "First")
+            val second = projectRepository.createProject(workspaceId, "Second")
+            val foreignStatus = projectRepository.observeStatuses(second.id).first().first()
 
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking { taskRepository.createTask(first.id, foreignStatus.id, "Wrong home") }
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking { taskRepository.createTask(first.id, foreignStatus.id, "Wrong home") }
+            }
         }
     }
 

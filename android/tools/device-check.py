@@ -15,7 +15,9 @@ import xml.etree.ElementTree as ET
 
 PACKAGE = "dev.reifold.local"
 ACTIVITY = f"{PACKAGE}/dev.reifold.app.MainActivity"
-OUT = "device-screens"
+# The emulator step runs from the repository root, so resolve the folder from this
+# file instead of the working directory.
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "device-screens")
 
 DESTINATIONS = [
     ("Work", "No projects yet"),
