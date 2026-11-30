@@ -1,0 +1,57 @@
+package dev.reifold.app.app
+
+import android.content.Context
+import dev.reifold.app.R
+import dev.reifold.app.core.model.DefaultStatus
+import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.data.local.ReiFoldDatabase
+import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.data.repository.WorkspaceRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/**
+ * Owns the objects that live as long as the process: the database and the
+ * repositories over it. Screens receive repositories through their ViewModels and
+ * never touch a DAO.
+ */
+class AppContainer(context: Context) {
+
+    private val applicationContext = context.applicationContext
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val database = ReiFoldDatabase.build(applicationContext)
+
+    val workspaceRepository = WorkspaceRepository(
+        workspaceDao = database.workspaceDao(),
+        personalWorkspaceName = applicationContext.getString(R.string.workspace_personal),
+    )
+
+    val projectRepository = ProjectRepository(
+        projectDao = database.projectDao(),
+        taskDao = database.taskDao(),
+        defaultStatuses = defaultStatuses(),
+    )
+
+    val taskRepository = TaskRepository(
+        taskDao = database.taskDao(),
+        projectDao = database.projectDao(),
+    )
+
+    /** Creates the personal workspace before any screen asks for its projects. */
+    fun start() {
+        scope.launch { workspaceRepository.ensurePersonalWorkspace() }
+    }
+
+    private fun defaultStatuses(): List<DefaultStatus> = listOf(
+        DefaultStatus(applicationContext.getString(R.string.status_backlog), StatusCategory.NOT_STARTED),
+        DefaultStatus(applicationContext.getString(R.string.status_todo), StatusCategory.NOT_STARTED),
+        DefaultStatus(applicationContext.getString(R.string.status_in_progress), StatusCategory.ACTIVE),
+        DefaultStatus(applicationContext.getString(R.string.status_blocked), StatusCategory.ACTIVE),
+        DefaultStatus(applicationContext.getString(R.string.status_in_review), StatusCategory.ACTIVE),
+        DefaultStatus(applicationContext.getString(R.string.status_done), StatusCategory.DONE),
+    )
+}

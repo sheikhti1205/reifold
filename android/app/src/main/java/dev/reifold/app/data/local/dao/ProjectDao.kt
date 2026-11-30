@@ -1,0 +1,69 @@
+package dev.reifold.app.data.local.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import dev.reifold.app.data.local.entity.ProjectEntity
+import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface ProjectDao {
+
+    @Query(
+        "SELECT * FROM projects WHERE archivedAt IS NULL " +
+            "ORDER BY isStarred DESC, sortKey, name",
+    )
+    fun observeActive(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT * FROM projects WHERE archivedAt IS NOT NULL ORDER BY archivedAt DESC")
+    fun observeArchived(): Flow<List<ProjectEntity>>
+
+    @Query("SELECT * FROM projects WHERE id = :id")
+    fun observeProject(id: String): Flow<ProjectEntity?>
+
+    @Query("SELECT * FROM projects WHERE id = :id")
+    suspend fun find(id: String): ProjectEntity?
+
+    @Query("SELECT COALESCE(MAX(sortKey), 0.0) FROM projects")
+    suspend fun maxSortKey(): Double
+
+    @Upsert
+    suspend fun upsert(project: ProjectEntity)
+
+    @Query("UPDATE projects SET archivedAt = :at, updatedAt = :at WHERE id = :id")
+    suspend fun archive(id: String, at: Instant)
+
+    @Query("UPDATE projects SET archivedAt = NULL, updatedAt = :at WHERE id = :id")
+    suspend fun restore(id: String, at: Instant)
+
+    @Query("DELETE FROM projects WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("SELECT * FROM project_statuses WHERE projectId = :projectId ORDER BY sortOrder, name")
+    fun observeStatuses(projectId: String): Flow<List<ProjectStatusEntity>>
+
+    @Query("SELECT * FROM project_statuses WHERE id = :id")
+    suspend fun findStatus(id: String): ProjectStatusEntity?
+
+    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM project_statuses WHERE projectId = :projectId")
+    suspend fun maxStatusOrder(projectId: String): Int
+
+    @Upsert
+    suspend fun upsertStatus(status: ProjectStatusEntity)
+
+    @Upsert
+    suspend fun upsertStatuses(statuses: List<ProjectStatusEntity>)
+
+    @Query("DELETE FROM project_statuses WHERE id = :id")
+    suspend fun deleteStatus(id: String)
+
+    /** A project without its statuses cannot accept a task, so both land together. */
+    @Transaction
+    suspend fun create(project: ProjectEntity, statuses: List<ProjectStatusEntity>) {
+        upsert(project)
+        upsertStatuses(statuses)
+    }
+}

@@ -59,4 +59,11 @@
     <string name="accent_clay">Clay</string>
     <string name="you_about">About</string>
     <string name="you_about_body">ReiFold %1$s. Personal workspace stored on this device.</string>
+
+    <string name="status_backlog">Backlog</string>
+    <string name="status_todo">To do</string>
+    <string name="status_in_progress">In progress</string>
+    <string name="status_blocked">Blocked</string>
+    <string name="status_in_review">In review</string>
+    <string name="status_done">Done</string>
 </resources>

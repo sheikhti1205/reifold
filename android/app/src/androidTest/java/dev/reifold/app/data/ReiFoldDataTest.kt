@@ -1,0 +1,186 @@
+package dev.reifold.app.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.reifold.app.core.model.DefaultStatus
+import dev.reifold.app.core.model.Priority
+import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.data.local.ReiFoldDatabase
+import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.data.repository.WorkspaceRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Proves the storage contract on a device: one source of truth, project statuses
+ * owned by their project, archiving that is reversible, and deadlines that do not
+ * move with the time zone.
+ */
+@RunWith(AndroidJUnit4::class)
+class ReiFoldDataTest {
+
+    private lateinit var database: ReiFoldDatabase
+    private lateinit var workspaceRepository: WorkspaceRepository
+    private lateinit var projectRepository: ProjectRepository
+    private lateinit var taskRepository: TaskRepository
+    private lateinit var workspaceId: String
+
+    private val fixedInstant = Instant.parse("2026-12-01T09:00:00Z")
+    private val clock = Clock.fixed(fixedInstant, ZoneOffset.UTC)
+
+    @Before
+    fun setUp() = runBlocking {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext<Context>(),
+            ReiFoldDatabase::class.java,
+        ).build()
+
+        workspaceRepository = WorkspaceRepository(
+            workspaceDao = database.workspaceDao(),
+            personalWorkspaceName = "Personal",
+            clock = clock,
+        )
+        projectRepository = ProjectRepository(
+            projectDao = database.projectDao(),
+            taskDao = database.taskDao(),
+            defaultStatuses = DEFAULT_STATUSES,
+            clock = clock,
+        )
+        taskRepository = TaskRepository(
+            taskDao = database.taskDao(),
+            projectDao = database.projectDao(),
+            clock = clock,
+        )
+        workspaceId = workspaceRepository.ensurePersonalWorkspace().id
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun thePersonalWorkspaceIsCreatedOnce() = runBlocking {
+        workspaceRepository.ensurePersonalWorkspace()
+        workspaceRepository.ensurePersonalWorkspace()
+
+        assertEquals(1, database.workspaceDao().count())
+    }
+
+    @Test
+    fun aNewProjectStartsWithItsDefaultStatuses() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        assertEquals(DEFAULT_STATUSES.map { it.name }, statuses.map { it.name })
+        assertEquals(StatusCategory.DONE, statuses.last().category)
+    }
+
+    @Test
+    fun archivingAProjectIsReversible() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+
+        projectRepository.archiveProject(project.id)
+        assertTrue(projectRepository.observeActiveProjects().first().isEmpty())
+        assertEquals(listOf(project.id), projectRepository.observeArchivedProjects().first().map { it.id })
+
+        projectRepository.restoreProject(project.id)
+        assertEquals(listOf(project.id), projectRepository.observeActiveProjects().first().map { it.id })
+    }
+
+    @Test
+    fun deletingAProjectDeletesItsTasks() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        val task = taskRepository.createTask(project.id, status.id, "Write the brief")
+
+        projectRepository.deleteProject(project.id)
+
+        assertNull(taskRepository.observeTask(task.id).first())
+    }
+
+    @Test
+    fun aTaskCannotUseAStatusFromAnotherProject() = runBlocking {
+        val first = projectRepository.createProject(workspaceId, "First")
+        val second = projectRepository.createProject(workspaceId, "Second")
+        val foreignStatus = projectRepository.observeStatuses(second.id).first().first()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { taskRepository.createTask(first.id, foreignStatus.id, "Wrong home") }
+        }
+    }
+
+    @Test
+    fun aStatusHoldingTasksCannotBeDeleted() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        taskRepository.createTask(project.id, status.id, "Keep me")
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { projectRepository.deleteStatus(status.id) }
+        }
+        assertEquals(
+            DEFAULT_STATUSES.size,
+            projectRepository.observeStatuses(project.id).first().size,
+        )
+    }
+
+    @Test
+    fun aDateOnlyDeadlineDoesNotMove() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        val dueDate = LocalDate.of(2027, 3, 28)
+
+        val task = taskRepository.createTask(project.id, status.id, "File the return", dueDate = dueDate)
+
+        val stored = taskRepository.observeTask(task.id).first()
+        assertEquals(dueDate, stored?.dueDate)
+        assertNull(stored?.dueTime)
+    }
+
+    @Test
+    fun completedTasksLeaveTodayAndKeepTheirCompletionTime() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        val today = LocalDate.of(2026, 12, 1)
+        val task = taskRepository.createTask(
+            projectId = project.id,
+            statusId = status.id,
+            title = "Review the draft",
+            priority = Priority.HIGH,
+            dueDate = today,
+        )
+        assertEquals(listOf(task.id), taskRepository.observeForDay(today).first().map { it.id })
+
+        taskRepository.completeTask(task.id)
+
+        assertTrue(taskRepository.observeForDay(today).first().isEmpty())
+        assertEquals(fixedInstant, taskRepository.observeTask(task.id).first()?.completedAt)
+    }
+
+    private companion object {
+        val DEFAULT_STATUSES = listOf(
+            DefaultStatus("Backlog", StatusCategory.NOT_STARTED),
+            DefaultStatus("To do", StatusCategory.NOT_STARTED),
+            DefaultStatus("In progress", StatusCategory.ACTIVE),
+            DefaultStatus("Blocked", StatusCategory.ACTIVE),
+            DefaultStatus("In review", StatusCategory.ACTIVE),
+            DefaultStatus("Done", StatusCategory.DONE),
+        )
+    }
+}
