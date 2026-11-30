@@ -68,3 +68,11 @@ test('empty screens say what the screen holds and what to do next', () => {
   assert.match(empty.activity, /No changes yet\./);
   assert.match(empty['settings data'], /stays in this browser/);
 });
+
+test('an activity row without a task names that plainly', () => {
+  const workspace = createWorkspace({ history: [{ type: 'settings' }] });
+  const text = visibleText(renderActivity(workspace));
+  assert.match(text, /1 change\./);
+  assert.match(text, /No task/);
+  assert.doesNotMatch(text, /Not applicable/);
+});

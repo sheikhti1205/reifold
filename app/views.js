@@ -313,7 +313,7 @@
     const task = taskIds.has(taskId)
       ? `<button type="button" class="action-button" data-task="${e(String(taskId))}" aria-label="${e(`Open task ${taskId}${title ? `: ${title}` : ''}`)}">${e(String(taskId))}</button>`
          + (title ? `<span> ${e(String(title))}</span>` : '')
-      : e([taskId, title].filter(Boolean).join(' · ') || 'Not applicable');
+      : e([taskId, title].filter(Boolean).join(' · ') || 'No task');
     return `<tr><td>${formatTime(pick(record, 'at', 'recorded_at'), e)}</td>`
       + `<td>${describeEvent(record, e)}</td><td>${task}</td><td>${e(String(actor))}</td></tr>`;
   }
@@ -330,7 +330,7 @@
         + `</tr></thead><tbody>${history.slice().reverse().map(event => activityRow(event, taskIds, e)).join('')}</tbody></table></div>`
       : '<p class="empty">No changes yet. Edits, status moves, imports and archive actions appear here as they happen.</p>';
     const exportButton = history.length ? `<button type="button" class="action-button" data-action="export-activity">${ico('export')} Export activity</button>` : '';
-    return `<section class="panel"><h2>Activity</h2><p class="panel-note">${e(plural(history.length, 'recorded change', 'recorded changes'))}. Newest first.</p>${exportButton}${content}</section>`;
+    return `<section class="panel"><h2>Activity</h2><p class="panel-note">${e(plural(history.length, 'change', 'changes'))}. Newest first.</p>${exportButton}${content}</section>`;
   }
 
   function selectField(name, label, value, options, help, e) {
