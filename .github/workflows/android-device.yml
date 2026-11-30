@@ -64,8 +64,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            android/gradlew -p android :app:connectedDebugAndroidTest
-            python3 android/tools/device-check.py android/app/build/outputs/apk/debug/app-debug.apk
+            android/gradlew -p android :app:connectedDebugAndroidTest; tests=$?; python3 android/tools/device-check.py android/app/build/outputs/apk/debug/app-debug.apk; ui=$?; exit $((tests != 0 || ui != 0))
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -74,5 +73,7 @@ jobs:
           path: |
             android/device-screens
             android/app/schemas
+            android/app/build/outputs/androidTest-results
+            android/app/build/reports/androidTests
           if-no-files-found: warn
           retention-days: 14
