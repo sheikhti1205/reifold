@@ -8,19 +8,35 @@
     <string name="destination_inbox">Inbox</string>
     <string name="destination_you">You</string>
 
+    <string name="workspace_personal">Personal</string>
+    <string name="workspace_local">On this device</string>
+
     <string name="home_title">Home</string>
+    <string name="home_overdue">Overdue</string>
+    <string name="home_overdue_title">Nothing is overdue</string>
+    <string name="home_overdue_body">Tasks past their due date stay here until you reschedule or finish them.</string>
+    <string name="home_today">Today</string>
     <string name="home_empty_title">Nothing needs your attention</string>
     <string name="home_empty_body">Tasks you add will appear here when they are due, overdue or planned for today.</string>
 
     <string name="work_title">Work</string>
+    <string name="work_supporting">Your projects, their statuses and their views.</string>
+    <string name="work_projects">Projects</string>
     <string name="work_empty_title">No projects yet</string>
     <string name="work_empty_body">Projects keep related tasks, their statuses and their views together.</string>
+    <string name="work_archived">Archived</string>
+    <string name="work_archive_empty_title">Nothing archived</string>
+    <string name="work_archive_empty_body">Archived projects stay here until you restore or delete them.</string>
 
     <string name="my_tasks_title">My Tasks</string>
+    <string name="my_tasks_supporting">Every task you have, across all projects.</string>
+    <string name="my_tasks_all">All tasks</string>
     <string name="my_tasks_empty_title">No tasks yet</string>
     <string name="my_tasks_empty_body">Tasks from every project appear here, grouped by when they are due.</string>
 
     <string name="inbox_title">Inbox</string>
+    <string name="inbox_supporting">What changed, newest first.</string>
+    <string name="inbox_today">Today</string>
     <string name="inbox_empty_title">No activity yet</string>
     <string name="inbox_empty_body">Completions, moves and reminders will be listed here as they happen.</string>
 
@@ -35,6 +51,12 @@
     <string name="theme_dark_detail">Charcoal surfaces, not pure black.</string>
     <string name="theme_amoled">AMOLED</string>
     <string name="theme_amoled_detail">True black canvas for AMOLED screens.</string>
+    <string name="you_accent">Accent</string>
+    <string name="you_accent_body">The accent marks selection and the main action. Status and priority keep their own colours.</string>
+    <string name="accent_slate">Slate</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_moss">Moss</string>
+    <string name="accent_clay">Clay</string>
     <string name="you_about">About</string>
     <string name="you_about_body">ReiFold %1$s. Personal workspace stored on this device.</string>
 </resources>

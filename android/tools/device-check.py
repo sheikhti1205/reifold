@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Prove the Phase 0 shell on a real emulator.
+
+Checks launch, every top-level destination, back behaviour, and that the theme
+and accent survive a process restart. Screenshots are written to device-screens
+so the run can be reviewed.
+"""
+
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PACKAGE = "dev.reifold.local"
+ACTIVITY = f"{PACKAGE}/dev.reifold.app.MainActivity"
+OUT = "device-screens"
+
+DESTINATIONS = [
+    ("Work", "No projects yet"),
+    ("My Tasks", "All tasks"),
+    ("Inbox", "What changed, newest first."),
+    ("You", "Appearance"),
+]
+
+
+def adb(*args, binary=False):
+    result = subprocess.run(["adb", *args], capture_output=True)
+    if result.returncode != 0:
+        raise SystemExit(
+            f"adb {' '.join(args)} failed: {result.stderr.decode(errors='replace')}"
+        )
+    return result.stdout if binary else result.stdout.decode(errors="replace")
+
+
+def dump():
+    last = ""
+    for _ in range(5):
+        adb("shell", "uiautomator", "dump", "/sdcard/window.xml")
+        raw = adb("exec-out", "cat", "/sdcard/window.xml")
+        try:
+            return ET.fromstring(raw)
+        except ET.ParseError as error:
+            last = str(error)
+            time.sleep(0.6)
+    raise SystemExit(f"could not read the UI hierarchy: {last}")
+
+
+def text_of(node):
+    return node.get("text") or ""
+
+
+def matches(tree, text):
+    return [node for node in tree.iter("node") if text in text_of(node)]
+
+
+def find(tree, text):
+    found = matches(tree, text)
+    return found[0] if found else None
+
+
+def centre(node):
+    bounds = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if not bounds:
+        return None
+    x1, y1, x2, y2 = map(int, bounds.groups())
+    return (x1 + x2) // 2, (y1 + y2) // 2, y1
+
+
+def expect(text, message):
+    if not find(dump(), text):
+        raise SystemExit(f"missing {message}: {text!r}")
+    print(f"ok: {message}")
+
+
+def tap_navigation(label):
+    """Tap the bottom navigation item, not a heading with the same text."""
+    tree = dump()
+    candidates = [node for node in matches(tree, label) if centre(node)]
+    if not candidates:
+        raise SystemExit(f"could not find {label!r} to tap")
+    node = max(candidates, key=lambda candidate: centre(candidate)[2])
+    x, y, _ = centre(node)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(1.2)
+
+
+def tap_text(text):
+    tree = dump()
+    node = find(tree, text)
+    if node is None or centre(node) is None:
+        raise SystemExit(f"could not find {text!r} to tap")
+    x, y, _ = centre(node)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(0.8)
+
+
+def checked(text):
+    """Read the selected or checked state of the control that owns this text."""
+    tree = dump()
+    parents = {child: parent for parent in tree.iter() for child in parent}
+    node = find(tree, text)
+    while node is not None:
+        if node.get("checked") == "true" or node.get("selected") == "true":
+            return True
+        if node.get("checked") == "false" or node.get("selected") == "false":
+            return False
+        node = parents.get(node)
+    return False
+
+
+def screenshot(name):
+    os.makedirs(OUT, exist_ok=True)
+    path = os.path.join(OUT, f"{name}.png")
+    with open(path, "wb") as handle:
+        handle.write(adb("exec-out", "screencap", "-p", binary=True))
+    print(f"captured: {path}")
+
+
+def resumed_activity():
+    status = adb("shell", "dumpsys", "activity", "activities")
+    match = re.search(r"(?:mResumedActivity|topResumedActivity)[^\n]*?(\S+/\S+)", status)
+    return match.group(1) if match else ""
+
+
+def launch():
+    adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+    time.sleep(2)
+
+
+def main():
+    adb("install", "-r", sys.argv[1])
+    adb("shell", "pm", "clear", PACKAGE)
+    launch()
+
+    if not resumed_activity().startswith(PACKAGE):
+        raise SystemExit(f"ReiFold is not resumed: {resumed_activity()!r}")
+    print("ok: the app launched")
+
+    expect("Nothing is overdue", "Home overdue module")
+    expect("On this device", "workspace context")
+    screenshot("01-home")
+
+    for index, (label, proof) in enumerate(DESTINATIONS, start=2):
+        tap_navigation(label)
+        expect(proof, label)
+        screenshot(f"0{index}-{label.lower().replace(' ', '-')}")
+
+    tap_text("Dark")
+    if not checked("Charcoal surfaces"):
+        raise SystemExit("the dark theme was not selected")
+    print("ok: dark theme selected")
+
+    tap_text("Moss")
+    if not checked("Moss"):
+        raise SystemExit("the accent was not selected")
+    print("ok: accent selected")
+    screenshot("06-you-dark-moss")
+
+    adb("shell", "am", "force-stop", PACKAGE)
+    time.sleep(1)
+    launch()
+    tap_navigation("You")
+
+    if not checked("Charcoal surfaces"):
+        raise SystemExit("the theme did not survive a restart")
+    if not checked("Moss"):
+        raise SystemExit("the accent did not survive a restart")
+    print("ok: theme and accent survived a restart")
+    screenshot("07-relaunch-dark-moss")
+
+    tap_navigation("Work")
+    expect("No projects yet", "Work after restart")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    expect("Nothing is overdue", "back returns to Home")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    if resumed_activity().startswith(PACKAGE):
+        raise SystemExit("back did not leave the app from Home")
+    print("ok: back returns Home, then leaves the app")
+
+    print("PASS: Phase 0 shell checks")
+
+
+if __name__ == "__main__":
+    main()

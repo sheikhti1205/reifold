@@ -46,3 +46,38 @@ The product, design and engineering rules in this repository follow handoff
 v1.5. The research and design gate precedes production UI, Phase 0 precedes
 Phase 1, and the copy, visual and quality gates in `AGENTS.md` apply to every
 change.
+
+## 2026-12-01: Four accents, primary roles only
+
+The accent is a user choice between Slate, Indigo, Moss and Clay. Each accent
+supplies `primary`, `onPrimary`, `primaryContainer`, `onPrimaryContainer` and
+`inversePrimary` for light, dark and AMOLED; every other role stays fixed, so
+status, priority and danger cannot be recoloured. `AppearanceTest` checks the
+contrast of each pair, and the stored value falls back to Slate when unknown.
+
+## 2026-12-01: Screen-specific composition before data
+
+Each destination now has its own frame instead of the shared empty template:
+Home separates overdue from today, Work separates projects from archived, My
+Tasks is the flat list, Inbox is the day's record, and You holds appearance and
+about. The content is empty because there is no data layer yet, and the copy
+says so.
+
+## 2026-12-01: Search and quick create wait for data
+
+The shell has no search field and no create button yet. Both would be controls
+that do nothing until the task store exists, and the quality gate forbids
+presenting a control that has no behaviour. They arrive with Phase 1.
+
+## 2026-12-01: Window insets belong to the shell
+
+`NavigationSuiteScaffold` consumes the navigation bar inset but not the status
+bar, so the shell applies the top and horizontal safe drawing insets itself.
+Screens then work from a 24dp top gutter on every window size.
+
+## 2026-12-01: Device behaviour is checked by an emulator job
+
+`android-device.yml` builds the debug APK, installs it on a Pixel 6 emulator,
+visits every destination, checks that back returns to Home and then leaves the
+app, and proves that the theme and accent survive a restart. Screenshots are
+uploaded for review.

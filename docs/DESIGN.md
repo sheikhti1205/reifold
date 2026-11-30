@@ -43,8 +43,19 @@ Status, priority and failure use their own roles, defined once in
 `SemanticColors` and available through `LocalSemanticColors`. Light values:
 success `#23845B`, warning `#9A6114`, danger `#C34D54`, info `#3D6B8F`.
 
-Every pair used for text meets WCAG AA. `ContrastTest` recomputes the ratios in
-CI, so a palette change that breaks a pair fails the build.
+The accent is a choice of four muted colours. Each one owns only the primary
+roles; the canvas, surfaces and semantic roles never change.
+
+| Accent | Light | Dark |
+| --- | --- | --- |
+| Slate (default) | `#53657E` | `#A9BBD3` |
+| Indigo | `#46527C` | `#AEB9DC` |
+| Moss | `#4B6152` | `#A7C2B1` |
+| Clay | `#7A5245` | `#D3AF9F` |
+
+Every pair used for text meets WCAG AA. `ContrastTest` and `AppearanceTest`
+recompute the ratios for every accent in every theme in CI, so a palette change
+that breaks a pair fails the build.
 
 ## Type
 
@@ -81,8 +92,10 @@ One implementation each, shared by every screen:
 | Component | Role |
 | --- | --- |
 | `ScreenColumn` | Page frame: title, optional supporting line, gutters, vertical rhythm |
+| `WorkspaceBar` | The workspace name and the fact that it lives on this device |
 | `SectionLabel` | Uppercase group header |
-| `EmptyState` | Explains a screen with no content and the next real action |
+| `Module` | One titled surface that holds a group of rows |
+| `ModuleMessage` | Honest statement of what a module will hold |
 | `BrandMark` | The mark, sized by the caller |
 | `TaskRow` | List row (Phase 1) |
 | `TaskCard` | Board card (Phase 1) |
