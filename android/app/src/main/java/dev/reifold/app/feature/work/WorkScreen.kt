@@ -44,7 +44,6 @@ import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.data.model.ProjectSummary
 import dev.reifold.app.data.repository.ProjectRepository
-import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.feature.project.ProjectScreen
 
 /** The project directory: active projects first, archived ones below. */

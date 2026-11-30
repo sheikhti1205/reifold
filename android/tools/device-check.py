@@ -301,7 +301,7 @@ def main():
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
-    expect("1 task", "the project's open task count")
+    expect("1 task", "the project's task count")
 
     project_actions("Launch")
     tap_text("Archive project")
