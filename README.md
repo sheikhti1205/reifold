@@ -37,6 +37,7 @@ optional cloud mode.
   the first release includes.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): local-first architecture, data
   model and view contract.
+- [`docs/DESIGN.md`](docs/DESIGN.md): colour, type, shape and component rules.
 - [`docs/ROADMAP.md`](docs/ROADMAP.md): phases, scope and completion gates.
 
 ## Status
