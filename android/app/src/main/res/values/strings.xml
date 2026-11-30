@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReiFold</string>
+
+    <string name="destination_home">Home</string>
+    <string name="destination_work">Work</string>
+    <string name="destination_my_tasks">My Tasks</string>
+    <string name="destination_inbox">Inbox</string>
+    <string name="destination_you">You</string>
+
+    <string name="home_title">Home</string>
+    <string name="home_empty_title">Nothing needs your attention</string>
+    <string name="home_empty_body">Tasks you add will appear here when they are due, overdue or planned for today.</string>
+
+    <string name="work_title">Work</string>
+    <string name="work_empty_title">No projects yet</string>
+    <string name="work_empty_body">Projects keep related tasks, their statuses and their views together.</string>
+
+    <string name="my_tasks_title">My Tasks</string>
+    <string name="my_tasks_empty_title">No tasks yet</string>
+    <string name="my_tasks_empty_body">Tasks from every project appear here, grouped by when they are due.</string>
+
+    <string name="inbox_title">Inbox</string>
+    <string name="inbox_empty_title">No activity yet</string>
+    <string name="inbox_empty_body">Completions, moves and reminders will be listed here as they happen.</string>
+
+    <string name="you_title">You</string>
+    <string name="you_appearance">Appearance</string>
+    <string name="you_appearance_body">Choose how ReiFold looks. The change applies immediately.</string>
+    <string name="theme_system">Follow system</string>
+    <string name="theme_system_detail">Match the device light or dark setting.</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_light_detail">True-white surfaces with dark text.</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_dark_detail">Charcoal surfaces, not pure black.</string>
+    <string name="theme_amoled">AMOLED</string>
+    <string name="theme_amoled_detail">True black canvas for AMOLED screens.</string>
+    <string name="you_about">About</string>
+    <string name="you_about_body">ReiFold %1$s. Personal workspace stored on this device.</string>
+</resources>
