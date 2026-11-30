@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.reifold.app.BuildConfig
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.BrandMark
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.SectionLabel
 import dev.reifold.app.core.design.theme.Spacing
@@ -73,11 +74,17 @@ fun YouScreen(
         }
 
         SectionLabel(stringResource(R.string.you_about), modifier = Modifier.padding(top = Spacing.sm))
-        Text(
-            text = stringResource(R.string.you_about_body, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+        ) {
+            BrandMark(size = Spacing.xl)
+            Text(
+                text = stringResource(R.string.you_about_body, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
