@@ -3,6 +3,7 @@ package dev.reifold.app.data.repository
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
+import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.TaskEntity
 import java.time.Clock
 import java.time.LocalDate
@@ -77,15 +78,39 @@ class TaskRepository(
         return task
     }
 
-    suspend fun completeTask(taskId: String) = taskDao.complete(taskId, clock.instant())
+    /**
+     * Completing a task also moves it to the project's done status, so a board or
+     * list cannot show a finished task still sitting in an active status.
+     */
+    suspend fun completeTask(taskId: String, doneStatusId: String) {
+        val task = requireTask(taskId)
+        val status = requireStatus(task.projectId, doneStatusId)
+        taskDao.completeInStatus(taskId, status.id, clock.instant())
+    }
 
-    suspend fun reopenTask(taskId: String) = taskDao.reopen(taskId, clock.instant())
+    suspend fun reopenTask(taskId: String, startStatusId: String) {
+        val task = requireTask(taskId)
+        val status = requireStatus(task.projectId, startStatusId)
+        taskDao.reopenInStatus(taskId, status.id, clock.instant())
+    }
 
     suspend fun archiveTask(taskId: String) = taskDao.archive(taskId, clock.instant())
 
     suspend fun restoreTask(taskId: String) = taskDao.restore(taskId, clock.instant())
 
     suspend fun deleteTask(taskId: String) = taskDao.delete(taskId)
+
+    private suspend fun requireTask(taskId: String): TaskEntity =
+        taskDao.find(taskId) ?: throw IllegalArgumentException("Unknown task")
+
+    private suspend fun requireStatus(projectId: String, statusId: String): ProjectStatusEntity {
+        val status = projectDao.findStatus(statusId)
+            ?: throw IllegalArgumentException("Unknown status")
+        require(status.projectId == projectId) {
+            "A task status must belong to the task's project"
+        }
+        return status
+    }
 
     companion object {
         const val MAX_TITLE_LENGTH = 200

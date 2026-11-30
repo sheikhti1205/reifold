@@ -47,11 +47,14 @@ interface TaskDao {
     @Upsert
     suspend fun upsert(task: TaskEntity)
 
-    @Query("UPDATE tasks SET completedAt = :at, updatedAt = :at WHERE id = :id")
-    suspend fun complete(id: String, at: Instant)
+    @Query("UPDATE tasks SET previousStatusId = statusId, statusId = :statusId, completedAt = :at, updatedAt = :at WHERE id = :id")
+    suspend fun completeInStatus(id: String, statusId: String, at: Instant)
 
-    @Query("UPDATE tasks SET completedAt = NULL, updatedAt = :at WHERE id = :id")
-    suspend fun reopen(id: String, at: Instant)
+    @Query(
+        "UPDATE tasks SET statusId = COALESCE(previousStatusId, :fallbackStatusId), " +
+            "previousStatusId = NULL, completedAt = NULL, updatedAt = :at WHERE id = :id",
+    )
+    suspend fun reopenInStatus(id: String, fallbackStatusId: String, at: Instant)
 
     @Query("UPDATE tasks SET archivedAt = :at, updatedAt = :at WHERE id = :id")
     suspend fun archive(id: String, at: Instant)

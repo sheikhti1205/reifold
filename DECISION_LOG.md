@@ -111,3 +111,18 @@ The database enforces that a task points at a real status, and the repository
 enforces that the status belongs to the task's project, because a foreign key
 alone cannot compare the two project columns. Deleting a status that still holds
 tasks is refused instead of silently moving or deleting those tasks.
+
+## 2026-12-01: Completing a task moves it to the done status
+
+A completion time and a status could disagree, and a board would then show a
+finished task in an active column. Completing a task therefore moves it to the
+project's done status and stores the status it came from. Reopening restores that
+status, or the first not-started status when the task was completed elsewhere.
+
+## 2026-12-01: The first database schema is still forming
+
+No build has been published and the schema export is not in the repository, so
+the store stays at version 1 while its tables settle. Versioned migrations and
+their tests start with the first published schema; until then a development
+install is reinstalled rather than upgraded. The device job clears app data
+before it checks the shell, so it always starts from a fresh database.

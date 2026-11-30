@@ -158,21 +158,31 @@ class ReiFoldDataTest {
     @Test
     fun completedTasksLeaveTodayAndKeepTheirCompletionTime() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
-        val status = projectRepository.observeStatuses(project.id).first().first()
+        val statuses = projectRepository.observeStatuses(project.id).first()
         val today = LocalDate.of(2026, 12, 1)
         val task = taskRepository.createTask(
             projectId = project.id,
-            statusId = status.id,
+            statusId = statuses.first().id,
             title = "Review the draft",
             priority = Priority.HIGH,
             dueDate = today,
         )
         assertEquals(listOf(task.id), taskRepository.observeForDay(today).first().map { it.id })
 
-        taskRepository.completeTask(task.id)
+        taskRepository.completeTask(task.id, statuses.last().id)
 
         assertTrue(taskRepository.observeForDay(today).first().isEmpty())
-        assertEquals(fixedInstant, taskRepository.observeTask(task.id).first()?.completedAt)
+        val completed = taskRepository.observeTask(task.id).first()
+        assertEquals(fixedInstant, completed?.completedAt)
+        assertEquals(statuses.last().id, completed?.statusId)
+        assertEquals(statuses.first().id, completed?.previousStatusId)
+
+        taskRepository.reopenTask(task.id, statuses.first().id)
+
+        val reopened = taskRepository.observeTask(task.id).first()
+        assertNull(reopened?.completedAt)
+        assertNull(reopened?.previousStatusId)
+        assertEquals(statuses.first().id, reopened?.statusId)
     }
 
     private companion object {

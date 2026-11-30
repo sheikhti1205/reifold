@@ -43,6 +43,20 @@
     <string name="work_error_archive">Could not archive the project. Try again.</string>
     <string name="work_error_restore">Could not restore the project. Try again.</string>
 
+    <string name="project_tasks">Tasks</string>
+    <string name="project_add_task">Add task</string>
+    <string name="project_task_title">Title</string>
+    <string name="project_add">Add</string>
+    <string name="project_loading">Loading tasks</string>
+    <string name="project_empty_title">No tasks yet</string>
+    <string name="project_empty_body">Tasks you add here appear in every view that includes this project.</string>
+    <string name="project_error_create">Could not add the task. Try again.</string>
+    <string name="project_error_update">Could not update the task. Try again.</string>
+    <plurals name="project_task_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
+
     <string name="my_tasks_title">My Tasks</string>
     <string name="my_tasks_supporting">Every task you have, across all projects.</string>
     <string name="my_tasks_all">All tasks</string>
@@ -84,4 +98,5 @@
 
     <string name="action_cancel">Cancel</string>
     <string name="action_dismiss">Dismiss</string>
+    <string name="action_back">Back</string>
 </resources>

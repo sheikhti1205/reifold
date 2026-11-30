@@ -52,6 +52,8 @@ data class TaskEntity(
     val workspaceId: String,
     val projectId: String,
     val statusId: String,
+    /** The status a completed task returns to when it is reopened. */
+    val previousStatusId: String? = null,
     val title: String,
     val description: String? = null,
     val priority: Priority = Priority.NONE,

@@ -21,8 +21,11 @@ the browser prototype.
 - Folded-tile mark, adaptive launcher icon and themed-icon layer.
 - Emulator check for navigation, back behaviour and appearance persistence.
 - Work lists the stored projects with their open task counts, creates a project
-  in a dialog, and archives or restores one from its row. The emulator check
-  creates and archives a project before it tests back behaviour.
+  in a dialog, and archives or restores one from its row. Opening a project shows
+  its tasks, adds one, and completes or reopens it by tapping the row. Completing
+  moves the task to the project's done status and reopening returns it to the
+  status it came from. The emulator check creates a project, adds a task,
+  completes it and archives the project before it tests back behaviour.
 - Local store for the canonical task model: one workspace, projects with their
   own statuses, tasks, checklists, tags, custom fields, saved views, activity and
   reminders. Repositories are the only write path, and project creation writes

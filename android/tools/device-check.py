@@ -49,6 +49,26 @@ def dump():
     raise SystemExit(f"could not read the UI hierarchy: {last}")
 
 
+def dismiss_system_dialog(tree):
+    """A loaded emulator can raise a launcher ANR over the app. Wait, then retry."""
+    blocked = [node for node in tree.iter("node") if "isn't responding" in text_of(node)]
+    if not blocked:
+        return False
+    node = find(tree, "Wait")
+    if node is None or centre(node) is None:
+        return False
+    tap_node(node)
+    time.sleep(1)
+    return True
+
+
+def dump_settled():
+    tree = dump()
+    if dismiss_system_dialog(tree):
+        tree = dump()
+    return tree
+
+
 def text_of(node):
     return node.get("text") or ""
 
@@ -58,6 +78,10 @@ def matches(tree, text):
 
 
 def find(tree, text):
+    """Prefer a node whose whole text matches, so a dialog button wins over a label."""
+    exact = [node for node in tree.iter("node") if text_of(node) == text]
+    if exact:
+        return exact[0]
     found = matches(tree, text)
     return found[0] if found else None
 
@@ -70,12 +94,16 @@ def centre(node):
     return (x1 + x2) // 2, (y1 + y2) // 2, y1
 
 
-def expect(text, message):
-    tree = dump()
-    if find(tree, text) is None:
-        capture_failure(message)
-        raise SystemExit(f"missing {message}: {text!r}")
-    print(f"ok: {message}", flush=True)
+def expect(text, message, attempts=3):
+    for attempt in range(attempts):
+        tree = dump_settled()
+        if find(tree, text) is not None:
+            print(f"ok: {message}", flush=True)
+            return
+        if attempt < attempts - 1:
+            time.sleep(0.8)
+    capture_failure(message)
+    raise SystemExit(f"missing {message}: {text!r}")
 
 
 def expect_revealed(text, message):
@@ -88,7 +116,7 @@ def expect_revealed(text, message):
 
 def tap_navigation(label):
     """Tap the bottom navigation item, not a heading with the same text."""
-    tree = dump()
+    tree = dump_settled()
     candidates = [node for node in matches(tree, label) if centre(node)]
     if not candidates:
         raise SystemExit(f"could not find {label!r} to tap")
@@ -100,13 +128,13 @@ def tap_navigation(label):
 
 def reveal(text, attempts=4):
     """Return a dump that contains the text, scrolling down if needed."""
-    tree = dump()
+    tree = dump_settled()
     for _ in range(attempts):
         if find(tree, text) is not None:
             return tree
         adb("shell", "input", "swipe", "540", "650", "540", "350")
         time.sleep(0.8)
-        tree = dump()
+        tree = dump_settled()
     return tree
 
 
@@ -176,24 +204,25 @@ def tap_node(node):
     adb("shell", "input", "tap", str(point[0]), str(point[1]))
 
 
-def create_project(name):
-    tap_text("New project")
-    tree = dump()
+def enter_name(open_text, confirm_text, value):
+    """Open a naming dialog, type the value and confirm it."""
+    tap_text(open_text)
+    tree = dump_settled()
     fields = [node for node in tree.iter("node") if node.get("class") == "android.widget.EditText"]
     if not fields:
-        raise SystemExit("the new project dialog has no name field")
+        raise SystemExit(f"the dialog opened by {open_text!r} has no text field")
     tap_node(fields[0])
     time.sleep(0.5)
-    adb("shell", "input", "text", name)
+    adb("shell", "input", "text", value.replace(" ", "%s"))
     time.sleep(0.5)
     if keyboard_shown():
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(0.5)
-    tap_text("Create")
+    tap_text(confirm_text)
 
 
 def project_actions(name):
-    tree = dump()
+    tree = dump_settled()
     buttons = [node for node in tree.iter("node") if f"Actions for {name}" in (node.get("content-desc") or "")]
     if not buttons:
         raise SystemExit(f"no actions control for {name!r}")
@@ -203,6 +232,11 @@ def project_actions(name):
 def launch():
     adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     time.sleep(2)
+    for _ in range(4):
+        if not dismiss_system_dialog(dump()):
+            return
+        adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+        time.sleep(1)
 
 
 def main():
@@ -249,16 +283,31 @@ def main():
     tap_navigation("Work")
     expect("No projects yet", "Work after restart")
 
-    create_project("Launch")
+    enter_name("New project", "Create", "Launch")
     expect("Launch", "the created project")
     expect("No tasks", "the project's task count")
     screenshot("08-work-new-project")
+
+    tap_text("Launch")
+    expect("No tasks yet", "the project's empty task list")
+    enter_name("Add task", "Add", "Write the brief")
+    expect("Write the brief", "the added task")
+    expect("Backlog", "the task's status")
+    screenshot("09-project-task")
+
+    tap_text("Write the brief")
+    expect("Done", "the completed task's status")
+    screenshot("10-project-done")
+
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    expect("1 task", "the project's open task count")
 
     project_actions("Launch")
     tap_text("Archive project")
     expect("No projects yet", "archived project left the active list")
     expect_revealed("Launch", "the archived project")
-    screenshot("09-work-archived")
+    screenshot("11-work-archived")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)

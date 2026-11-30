@@ -1,5 +1,7 @@
 package dev.reifold.app.feature.work
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,13 +12,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,11 +38,14 @@ import dev.reifold.app.R
 import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.NameDialog
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.data.model.ProjectSummary
 import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.feature.project.ProjectScreen
 
 /** The project directory: active projects first, archived ones below. */
 @Composable
@@ -53,6 +56,23 @@ fun WorkScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
+    var openProjectId by rememberSaveable { mutableStateOf<String?>(null) }
+    var openProjectName by rememberSaveable { mutableStateOf("") }
+
+    BackHandler(enabled = openProjectId != null) {
+        openProjectId = null
+    }
+
+    val projectId = openProjectId
+    if (projectId != null) {
+        ProjectScreen(
+            projectId = projectId,
+            projectName = openProjectName,
+            onBack = { openProjectId = null },
+            modifier = modifier,
+        )
+        return
+    }
 
     ScreenColumn(
         title = stringResource(R.string.work_title),
@@ -88,6 +108,10 @@ fun WorkScreen(
                 else -> ProjectList(
                     projects = state.projects,
                     actionLabel = R.string.work_archive_project,
+                    onOpen = { project ->
+                        openProjectId = project.project.id
+                        openProjectName = project.project.name
+                    },
                     onAction = { viewModel.archive(it.project.id) },
                 )
             }
@@ -109,9 +133,13 @@ fun WorkScreen(
     }
 
     if (creating) {
-        CreateProjectDialog(
+        NameDialog(
+            title = stringResource(R.string.work_new_project),
+            label = stringResource(R.string.work_project_name),
+            confirmLabel = stringResource(R.string.work_create),
+            maxLength = ProjectRepository.MAX_NAME_LENGTH,
             onDismiss = { creating = false },
-            onCreate = { name ->
+            onConfirm = { name ->
                 creating = false
                 viewModel.createProject(name)
             },
@@ -142,6 +170,7 @@ private fun LoadingRow() {
 private fun ProjectList(
     projects: List<ProjectSummary>,
     actionLabel: Int,
+    onOpen: ((ProjectSummary) -> Unit)? = null,
     onAction: (ProjectSummary) -> Unit,
 ) {
     projects.forEachIndexed { index, project ->
@@ -151,6 +180,7 @@ private fun ProjectList(
         ProjectRow(
             project = project,
             actionLabel = actionLabel,
+            onOpen = onOpen?.let { open -> { open(project) } },
             onAction = { onAction(project) },
         )
     }
@@ -160,6 +190,7 @@ private fun ProjectList(
 private fun ProjectRow(
     project: ProjectSummary,
     actionLabel: Int,
+    onOpen: (() -> Unit)?,
     onAction: () -> Unit,
 ) {
     var menuOpen by remember(project.project.id) { mutableStateOf(false) }
@@ -167,6 +198,7 @@ private fun ProjectRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
             .heightIn(min = 56.dp)
             .padding(start = Spacing.lg, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
@@ -220,40 +252,3 @@ private fun taskCount(count: Int): String =
     } else {
         pluralStringResource(R.plurals.work_project_task_count, count, count)
     }
-
-@Composable
-private fun CreateProjectDialog(
-    onDismiss: () -> Unit,
-    onCreate: (String) -> Unit,
-) {
-    var name by rememberSaveable { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.work_new_project)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = {
-                    if (it.length <= ProjectRepository.MAX_NAME_LENGTH) name = it
-                },
-                label = { Text(stringResource(R.string.work_project_name)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onCreate(name) },
-                enabled = name.isNotBlank(),
-            ) {
-                Text(stringResource(R.string.work_create))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
-    )
-}
