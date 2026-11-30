@@ -1,8 +1,9 @@
 package dev.reifold.app.core.design.theme
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 
 @Composable
 fun ReiFoldTheme(
@@ -15,11 +16,19 @@ fun ReiFoldTheme(
         ThemeMode.AMOLED -> AmoledScheme
         ThemeMode.SYSTEM -> if (isSystemInDarkTheme()) DarkScheme else LightScheme
     }
+    val semanticColors = when (themeMode) {
+        ThemeMode.LIGHT -> LightSemanticColors
+        ThemeMode.DARK -> DarkSemanticColors
+        ThemeMode.AMOLED -> AmoledSemanticColors
+        ThemeMode.SYSTEM -> if (isSystemInDarkTheme()) DarkSemanticColors else LightSemanticColors
+    }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = ReiFoldTypography,
-        shapes = ReiFoldShapes,
-        content = content,
-    )
+    CompositionLocalProvider(LocalSemanticColors provides semanticColors) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = ReiFoldTypography,
+            shapes = ReiFoldShapes,
+            content = content,
+        )
+    }
 }
