@@ -5,6 +5,7 @@ import dev.reifold.app.data.Transactor
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.SavedViewDao
 import dev.reifold.app.data.local.entity.SavedViewEntity
+import dev.reifold.app.data.view.TaskFilter
 import dev.reifold.app.data.view.ViewConfig
 import dev.reifold.app.data.view.ViewConfigCodec
 import java.time.Clock
@@ -68,7 +69,25 @@ class SavedViewRepository(
             savedViewDao.upsert(
                 view.copy(
                     layoutType = layout,
-                    configJson = ViewConfigCodec.encode(ViewConfig(layout)),
+                    configJson = ViewConfigCodec.encode(
+                        ViewConfigCodec.decode(view.configJson).copy(layout = layout),
+                    ),
+                    updatedAt = clock.instant(),
+                ),
+            )
+        }
+    }
+
+    /** The filter is stored with the view, so closing the project does not drop it. */
+    suspend fun setFilter(viewId: String, filter: TaskFilter) {
+        transactor.inTransaction {
+            val view = savedViewDao.find(viewId)
+                ?: throw IllegalArgumentException("Unknown view")
+            val config = ViewConfigCodec.decode(view.configJson)
+            if (config.filter == filter) return@inTransaction
+            savedViewDao.upsert(
+                view.copy(
+                    configJson = ViewConfigCodec.encode(config.copy(filter = filter)),
                     updatedAt = clock.instant(),
                 ),
             )

@@ -17,6 +17,9 @@ import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
+import dev.reifold.app.data.view.DueFilter
+import dev.reifold.app.data.view.TaskFilter
+import dev.reifold.app.data.view.ViewConfigCodec
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -26,6 +29,7 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -353,6 +357,41 @@ class ReiFoldDataTest {
             listOf(task.id),
             taskRepository.observeTasks(project.id).first().map { it.id },
         )
+    }
+
+    @Test
+    fun aProjectKeepsItsFilterWithoutLosingItsLayout() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val view = savedViewRepository.ensureView(project.id)
+        val filter = TaskFilter(
+            statusIds = setOf(statuses.first().id),
+            priorities = setOf(Priority.HIGH, Priority.URGENT),
+            due = DueFilter.TODAY,
+        )
+
+        savedViewRepository.setLayout(view.id, LayoutType.BOARD)
+        savedViewRepository.setFilter(view.id, filter)
+
+        val stored = savedViewRepository.ensureView(project.id)
+        assertEquals(LayoutType.BOARD, stored.layoutType)
+        val config = ViewConfigCodec.decode(stored.configJson)
+        assertEquals(LayoutType.BOARD, config.layout)
+        assertEquals(filter, config.filter)
+
+        savedViewRepository.setLayout(view.id, LayoutType.LIST)
+        val relaid = ViewConfigCodec.decode(savedViewRepository.ensureView(project.id).configJson)
+        assertEquals(LayoutType.LIST, relaid.layout)
+        assertEquals(filter, relaid.filter)
+
+        savedViewRepository.setFilter(view.id, TaskFilter())
+        val cleared = ViewConfigCodec.decode(savedViewRepository.ensureView(project.id).configJson)
+        assertEquals(LayoutType.LIST, cleared.layout)
+        assertFalse(cleared.filter.isActive)
+
+        val older = ViewConfigCodec.decode("""{"version":1,"layout":"BOARD"}""")
+        assertEquals(LayoutType.BOARD, older.layout)
+        assertFalse(older.filter.isActive)
     }
 
     @Test

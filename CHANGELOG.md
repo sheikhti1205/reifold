@@ -45,17 +45,22 @@ the browser prototype.
   sideways; a phone stacks them down the page, so no card is cut in half at the
   screen edge. The choice is stored with the project's view, so the project
   reopens in the layout it was left in.
+- A project's tasks can be filtered by status, priority and deadline from the
+  header of the task module. The filter is stored with the project's view, so
+  reopening the project keeps it, and a filter that hides every task says so and
+  offers Clear filter instead of looking like an empty project.
 - Inbox reads the changes the app recorded, newest first and grouped by day.
   Creating, completing, reopening, archiving and deleting a task, and creating,
   renaming, archiving, restoring or deleting a project, each write one line with
   the title or name it had at the time. The line is written with the change in
   one transaction, so history cannot disagree with the store.
-- The emulator check creates a project, adds a task due today, switches the
-  project to the board and checks the layout is kept, finds the task on Home,
-  opens the task, archives it, finds it under the project's Archived module,
-  restores it, completes it from its own screen, reads the project's task count,
-  archives the project, then finds the task, the restore and the archive in Inbox
-  before it tests back behaviour.
+- The emulator check creates a project, adds a task due today, filters the task
+  out, checks the filter survives leaving and reopening the project, clears it,
+  switches the project to the board and checks the layout is kept, finds the task
+  on Home, opens the task, archives it, finds it under the project's Archived
+  module, restores it, completes it from its own screen, reads the project's task
+  count, archives the project, then finds the task, the restore and the archive in
+  Inbox before it tests back behaviour.
 - Local store for the canonical task model: one workspace, projects with their
   own statuses, tasks, checklists, tags, custom fields, saved views, activity and
   reminders. Repositories are the only write path, and project creation writes
@@ -63,8 +68,8 @@ the browser prototype.
 - Device tests for the storage rules: a personal workspace is created once,
   archiving is reversible, deleting a project takes its tasks with it, a task
   cannot borrow another project's status, a status holding tasks cannot be
-  deleted, a date-only deadline does not move, and a project's view is created
-  once and keeps its layout.
+  deleted, a date-only deadline does not move, a project's view is created once
+  and keeps its layout, and a view keeps its filter when its layout changes.
 - Android auto-backup is off, so the task database is not uploaded off the
   device by the platform.
 

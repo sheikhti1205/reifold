@@ -15,6 +15,9 @@ import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.data.view.TaskFilter
+import dev.reifold.app.data.view.ViewConfig
+import dev.reifold.app.data.view.ViewConfigCodec
 import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,9 @@ class ProjectViewModel(
         val statusName: String,
     )
 
+    /** One status the view can be limited to. */
+    data class StatusOption(val id: String, val name: String)
+
     /** One status column of the board, in the order the project lists its statuses. */
     data class BoardColumn(
         val name: String,
@@ -54,12 +60,15 @@ class ProjectViewModel(
         val viewName: String = "",
         val layout: LayoutType = LayoutType.LIST,
         val tasks: List<TaskRow> = emptyList(),
+        val totalTasks: Int = 0,
         val columns: List<BoardColumn> = emptyList(),
         val archived: List<TaskRow> = emptyList(),
+        val filter: TaskFilter = TaskFilter(),
+        val statusOptions: List<StatusOption> = emptyList(),
         val canAddTask: Boolean = false,
     )
 
-    enum class Message { CreateFailed, UpdateFailed, ViewFailed }
+    enum class Message { CreateFailed, UpdateFailed, ViewFailed, FilterFailed }
 
     private val messages = MutableStateFlow<Message?>(null)
     private val statuses: StateFlow<List<ProjectStatusEntity>> = projectRepository
@@ -91,23 +100,35 @@ class ProjectViewModel(
         views,
     ) { project, tasks, archivedTasks, statusList, viewList ->
         val names = statusList.associate { it.id to it.name }
-        val rows = tasks.map { task ->
+        val view = viewList.firstOrNull { it.isDefault } ?: viewList.firstOrNull()
+        val config = view?.let { ViewConfigCodec.decode(it.configJson) } ?: ViewConfig()
+        val filter = config.filter
+        val today = LocalDate.now()
+        val allRows = tasks.map { task ->
             TaskRow(task = task, statusName = names[task.statusId].orEmpty())
         }
+        val rows = allRows.filter { filter.matches(it.task, today) }
         val byStatus = rows.groupBy { it.task.statusId }
-        val view = viewList.firstOrNull { it.isDefault } ?: viewList.firstOrNull()
+        val visibleStatuses = if (filter.statusIds.isEmpty()) {
+            statusList
+        } else {
+            statusList.filter { it.id in filter.statusIds }
+        }
         UiState(
             loading = false,
             name = project?.name.orEmpty(),
             viewName = view?.name.orEmpty(),
-            layout = view?.layoutType ?: LayoutType.LIST,
+            layout = view?.layoutType ?: config.layout,
             tasks = rows,
-            columns = statusList.map { status ->
+            totalTasks = allRows.size,
+            columns = visibleStatuses.map { status ->
                 BoardColumn(name = status.name, rows = byStatus[status.id].orEmpty())
             },
             archived = archivedTasks.map { task ->
                 TaskRow(task = task, statusName = names[task.statusId].orEmpty())
             },
+            filter = filter,
+            statusOptions = statusList.map { StatusOption(id = it.id, name = it.name) },
             canAddTask = statusList.isNotEmpty(),
         )
     }.stateIn(
@@ -164,6 +185,19 @@ class ProjectViewModel(
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.ViewFailed
+            }
+        }
+    }
+
+    fun setFilter(filter: TaskFilter) {
+        viewModelScope.launch {
+            try {
+                val view = savedViewRepository.ensureView(projectId)
+                savedViewRepository.setFilter(view.id, filter)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.FilterFailed
             }
         }
     }

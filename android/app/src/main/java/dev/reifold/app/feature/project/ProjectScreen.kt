@@ -1,5 +1,7 @@
 package dev.reifold.app.feature.project
 
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -11,13 +13,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.FilterButton
+import dev.reifold.app.core.design.components.FilterSheet
+import dev.reifold.app.core.design.components.FilterStatus
 import dev.reifold.app.core.design.components.LayoutSwitch
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
@@ -32,6 +39,7 @@ import dev.reifold.app.core.design.components.taskMeta
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.data.view.TaskFilter
 import dev.reifold.app.feature.task.TaskNavigator
 
 /**
@@ -53,6 +61,7 @@ fun ProjectScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
+    var filtering by rememberSaveable { mutableStateOf(false) }
 
     val addAction: (@Composable () -> Unit)? = if (state.canAddTask) {
         {
@@ -89,8 +98,8 @@ fun ProjectScreen(
             } else {
                 pluralStringResource(
                     R.plurals.project_task_count,
-                    state.tasks.size,
-                    state.tasks.size,
+                    state.totalTasks,
+                    state.totalTasks,
                 )
             },
             onBack = onBack,
@@ -104,6 +113,7 @@ fun ProjectScreen(
                             ProjectViewModel.Message.CreateFailed -> R.string.project_error_create
                             ProjectViewModel.Message.UpdateFailed -> R.string.project_error_update
                             ProjectViewModel.Message.ViewFailed -> R.string.view_error_save
+                            ProjectViewModel.Message.FilterFailed -> R.string.view_error_filter
                         },
                     ),
                     onDismiss = viewModel::messageShown,
@@ -111,14 +121,45 @@ fun ProjectScreen(
             }
 
             val tasksTitle = state.viewName.ifEmpty { stringResource(R.string.project_tasks) }
+            val filterDetail = if (state.filter.isActive) {
+                stringResource(R.string.view_filter_detail, state.tasks.size, state.totalTasks)
+            } else {
+                null
+            }
+            val moduleActions: (@Composable () -> Unit)? = if (state.loading) {
+                null
+            } else {
+                {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        FilterButton(
+                            count = state.filter.conditionCount,
+                            onClick = { filtering = true },
+                        )
+                        addAction?.invoke()
+                    }
+                }
+            }
 
             when (state.layout) {
                 LayoutType.LIST -> Module(
                     title = tasksTitle,
-                    action = addAction,
+                    action = moduleActions,
+                    detail = filterDetail,
                 ) {
                     when {
                         state.loading -> LoadingRow(stringResource(R.string.project_loading))
+                        state.tasks.isEmpty() && state.totalTasks > 0 -> ModuleMessage(
+                            title = stringResource(R.string.view_filter_empty_title),
+                            body = stringResource(R.string.view_filter_empty_body),
+                            action = {
+                                TextButton(
+                                    onClick = { viewModel.setFilter(TaskFilter()) },
+                                    contentPadding = PaddingValues(horizontal = 0.dp),
+                                ) {
+                                    Text(stringResource(R.string.view_filter_clear))
+                                }
+                            },
+                        )
                         state.tasks.isEmpty() -> ModuleMessage(
                             title = stringResource(R.string.project_empty_title),
                             body = stringResource(R.string.project_empty_body),
@@ -139,7 +180,7 @@ fun ProjectScreen(
                 }
 
                 LayoutType.BOARD -> {
-                    SectionHeader(title = tasksTitle, action = addAction)
+                    SectionHeader(title = tasksTitle, action = moduleActions, detail = filterDetail)
                     ProjectBoard(
                         columns = state.columns,
                         onOpen = openTask,
@@ -177,6 +218,18 @@ fun ProjectScreen(
                     adding = false
                     viewModel.addTask(title, dueDate)
                 },
+            )
+        }
+
+        if (filtering) {
+            FilterSheet(
+                statuses = state.statusOptions.map { FilterStatus(id = it.id, name = it.name) },
+                initial = state.filter,
+                onApply = { filter ->
+                    filtering = false
+                    viewModel.setFilter(filter)
+                },
+                onDismiss = { filtering = false },
             )
         }
     }

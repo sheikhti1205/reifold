@@ -27,7 +27,8 @@ import dev.reifold.app.core.design.components.PropertyRow
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TextDialog
-import dev.reifold.app.core.design.formatDate
+import dev.reifold.app.core.design.components.formatDate
+import dev.reifold.app.core.design.components.priorityLabel
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.repository.TaskRepository
 import java.time.LocalDate
@@ -234,15 +235,3 @@ fun TaskDetailScreen(
         )
     }
 }
-
-/** The five priorities, named the way a person says them. */
-@Composable
-private fun priorityLabel(priority: Priority): String = stringResource(
-    when (priority) {
-        Priority.NONE -> R.string.priority_none
-        Priority.LOW -> R.string.priority_low
-        Priority.MEDIUM -> R.string.priority_medium
-        Priority.HIGH -> R.string.priority_high
-        Priority.URGENT -> R.string.priority_urgent
-    },
-)

@@ -80,7 +80,7 @@ current tasks.
 
 ### Saved views
 
-A saved view stores a stable id and name, layout type, a typed filter tree, sort
+A saved view stores a stable id and name, layout type, a typed filter, sort
 rules, grouping, visible properties and their order, density and display
 options, pinned and default state, a schema version, and its scope (private in
 the first release). Saving, saving as new, resetting and discarding are separate
@@ -89,9 +89,12 @@ them. Deleting a view never deletes tasks.
 
 A project's default view is created the first time its screen opens, so a layout
 always exists instead of being invented while drawing. The project screen changes
-that view's layout between List and Board, and the choice is stored on the view,
-so reopening the project draws the layout it was left in. Filters, sorting,
-grouping and further saved views are not built yet, so no control offers them.
+that view's layout between List and Board, and its filter over status, priority and
+deadline is stored on the same view, so reopening the project draws the layout and
+the conditions it was left with. The filter is typed and matched by one predicate
+that both layouts read; unknown stored values are dropped rather than emptying the
+view. Sorting, grouping and further saved views are not built yet, so no control
+offers them.
 
 ### View engine
 

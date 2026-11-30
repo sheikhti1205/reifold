@@ -210,3 +210,28 @@ one would cut cards in half, and a phone has no width to spare. Wider windows dr
 280dp columns that scroll sideways while the page still scrolls down. Both
 layouts read the same task stream and the same completion toggle, so a completion
 on the board is the same write as one in the list.
+
+## 2026-12-01: A view's filter is typed and stored with the view
+
+The filter is three conditions at most: a set of status ids, a set of priorities and
+one deadline choice. They are typed fields, not an expression and not SQL, so the
+store never parses user text. An empty set means "no condition", which keeps the
+default view unfiltered and makes an empty result the consequence of something a
+person chose.
+
+Status ids are project-local, so the board lists only the statuses still in force
+when a status condition is set; a priority or deadline condition leaves every
+column in place and lets its count fall to zero. Overdue means late and unfinished,
+so a finished task is never overdue; the other deadline choices describe a date and
+ignore completion. The predicate is a pure function over one task and today, tested
+on its own, so every renderer asks the same question.
+
+The default view is stored as settings version 2, which adds the filter. A version
+1 view still opens: its layout is read and the filter starts empty. The settings are
+written back in the same repository call that changes the layout, so changing one
+does not erase the other.
+
+The filter lives in the module header beside "Add task", because it changes which
+tasks the module holds rather than how the whole screen is drawn; the layout switch
+stays beside the project's name. When the filter hides every task, the module says so
+and offers Clear filter, so an empty list is never mistaken for an empty project.

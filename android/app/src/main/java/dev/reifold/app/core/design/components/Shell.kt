@@ -156,6 +156,7 @@ fun ModuleMessage(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -173,6 +174,9 @@ fun ModuleMessage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        if (action != null) {
+            Box(modifier = Modifier.padding(top = Spacing.xs)) { action() }
+        }
     }
 }
 
