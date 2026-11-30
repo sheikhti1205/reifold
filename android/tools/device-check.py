@@ -69,9 +69,9 @@ def centre(node):
 
 
 def expect(text, message):
-    if not find(dump(), text):
+    if find(dump(), text) is None:
         raise SystemExit(f"missing {message}: {text!r}")
-    print(f"ok: {message}")
+    print(f"ok: {message}", flush=True)
 
 
 def tap_navigation(label):
@@ -90,7 +90,7 @@ def reveal(text, attempts=4):
     """Return a dump that contains the text, scrolling down if needed."""
     tree = dump()
     for _ in range(attempts):
-        if find(tree, text):
+        if find(tree, text) is not None:
             return tree
         adb("shell", "input", "swipe", "540", "650", "540", "350")
         time.sleep(0.8)
