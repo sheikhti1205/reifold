@@ -385,7 +385,7 @@
       + `<button type="button" class="action-button" data-action="${e(action)}">${ico(iconName)} ${e(buttonLabel)}</button></div>`;
   }
 
-  function dataPanel(workspace, e, ico) {
+  function dataPanel(workspace, e, ico, cloud) {
     const tasks = activeTasks(workspace);
     const archived = Math.max(0, asList(workspace.tasks).length - tasks.length);
     const rows = [
@@ -395,25 +395,26 @@
       ['Release gate records', String(asList(workspace.gate).length)],
       ['Recorded changes', String(asList(workspace.history).length)],
     ].map(([label, value]) => `<tr><td>${e(label)}</td><td>${e(value)}</td></tr>`).join('');
-    return `<section class="panel"><h2>Data</h2><p class="panel-note">Workspace data stays in this browser unless you export it.</p>`
+    const storage = cloud ? 'This workspace is saved to your Supabase account.' : 'Workspace data stays in this browser unless you export it.';
+    return `<section class="panel"><h2>Data</h2><p class="panel-note">${storage}</p>`
       + '<div class="table-wrap"><table><caption class="sr-only">Workspace data summary</caption><thead><tr>'
       + `<th scope="col">Record type</th><th scope="col">Count</th></tr></thead><tbody>${rows}</tbody></table></div>`
       + '<h3>Manage data</h3><div class="settings-grid">'
       + actionCard('Import file', 'Choose JSON, CSV, TSV or Markdown. The import is checked before it changes the workspace.', 'import', 'Import', 'import', e, ico)
       + actionCard('Export backup', 'Download a complete JSON backup of tasks, measurements, send costs, release gate, settings and recorded changes.', 'export-json', 'Export JSON', 'export', e, ico)
       + actionCard('Export tasks', 'Download active tasks as CSV for spreadsheets. Measurements, gate records and settings are not included.', 'export-csv', 'Export CSV', 'export', e, ico)
-      + actionCard('Restore workspace', 'Replace this workspace with a full Reifold JSON backup. Current local changes are lost; export a backup first.', 'restore', 'Restore', 'restore', e, ico)
+      + actionCard('Restore workspace', 'Replace this workspace with a full Reifold JSON backup. Export a backup first to keep the current data.', 'restore', 'Restore', 'restore', e, ico)
       + '</div></section>';
   }
 
-  function renderSettings(workspace, section, esc, icon) {
+  function renderSettings(workspace, section, esc, icon, cloud = false) {
     const e = escaper(esc);
     const ico = iconer(icon);
     const w = asObject(workspace);
     const active = SETTINGS_TABS.some(([id]) => id === section) ? section : 'appearance';
     let content;
     if (active === 'workspace') content = workspacePanel(w, e);
-    else if (active === 'data') content = dataPanel(w, e, ico);
+    else if (active === 'data') content = dataPanel(w, e, ico, cloud);
     else content = appearancePanel(w, e);
     return sectionTabs(SETTINGS_TABS, active, 'settings', 'Settings sections', e)
       + tabPanel(active, 'settings', content);

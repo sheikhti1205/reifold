@@ -56,12 +56,36 @@ host and port. Treat one HTTPS address as the canonical home of the workspace.
 A task link opens a stable task ID in a workspace already available on that browser.
 The link does not transfer task data. Share a backup separately when moving data.
 
+## Workspace storage
+
+Reifold starts with the local workspace. It keeps edits in your current browser
+and can import or export files from **Settings → Data**. The CLI works with
+workspace files independently of the browser and Supabase.
+
+If Supabase is configured, choose **Settings → Data → Use Supabase workspace**
+and sign in with an account provisioned by the site's administrator. The
+selected cloud workspace reopens when you reload that tab. On another device,
+choose Supabase mode and sign in to the same Reifold account.
+
+Local and cloud workspaces are separate. To copy data between them, export a
+JSON backup in one mode, switch modes, then choose **Import** to merge tasks
+or **Restore** to replace the current workspace with the complete backup.
+If someone saved a newer cloud copy, reload it from Data settings before
+retrying your edit.
+
 ## Publish to GitHub Pages
 
 Set the Pages publishing source to **GitHub Actions**. The Reifold workflow runs
 the workspace tests and publishes only the browser app files from `main`. The
 CLI, test files, and optional private workspace snapshot are excluded from the
 site.
+
+For optional Supabase mode, apply the SQL in `supabase/migrations/` to your
+Reifold Supabase project and provision users under **Authentication → Users**.
+In GitHub's repository Actions variables, set `REIFOLD_SUPABASE_URL` and
+`REIFOLD_SUPABASE_PUBLISHABLE_KEY`. These values are included in the public
+site. Use the publishable key; the browser never needs a secret or service-role
+key. Omit both variables for a local-only deployment.
 
 ## Use the CLI
 

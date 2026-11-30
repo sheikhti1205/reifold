@@ -27,13 +27,17 @@
   };
   let workspace, startupError = '', storageIssue = '', undoEntry, pendingImport, toastTimer, searchTimer, dragged;
   let focusBeforeDetails, storedSnapshot, corruptSnapshot;
+  const cloudConfig = JSON.parse($('cloud-config').textContent);
+  const cloudEnabled = !wantsSnapshot && Boolean(cloudConfig.url && cloudConfig.publishableKey);
+  const cloudModeKey = 'reifold.cloud.active';
+  let cloud, cloudWorkspace, localWorkspace, cloudBusy = false;
 
   try {
     storedSnapshot = localStorage.getItem(storageKey);
-    if (storedSnapshot) workspace = createWorkspace(JSON.parse(storedSnapshot));
+    if (storedSnapshot !== null) workspace = createWorkspace(JSON.parse(storedSnapshot));
   } catch (error) {
-    corruptSnapshot = storedSnapshot || undefined;
-    storageIssue = corruptSnapshot
+    corruptSnapshot = storedSnapshot ?? undefined;
+    storageIssue = corruptSnapshot !== undefined
       ? 'The saved workspace could not be opened. Download the original data before replacing it.'
       : 'Browser storage is unavailable. Export a backup before leaving this page.';
   }
@@ -80,8 +84,28 @@
     notice.textContent = message;
   }
 
-  function commit(next, message, canUndo = false, render = true) {
-    if (corruptSnapshot) {
+  async function commit(next, message, canUndo = false, render = true) {
+    if (cloudBusy) return false;
+    if (cloudWorkspace) {
+      if (!await cloudOperation('Saving cloud workspace…', async () => {
+        cloudWorkspace.version = await cloud.save(cloudWorkspace.userId, next, cloudWorkspace.version);
+      })) return false;
+    } else if (!saveLocally(next)) {
+      return false;
+    }
+    const hadUndo = Boolean(undoEntry);
+    if (canUndo) undoEntry = { workspace, revision: next.revision, restoresBackup: canUndo === 'restore' };
+    else if (next.revision !== workspace.revision) undoEntry = undefined;
+    workspace = next;
+    if (render) renderAll(true);
+    const issue = cloudWorkspace ? '' : storageIssue;
+    if (message || issue) notify(issue ? `${message || 'Updated in this tab.'} ${issue}` : message, canUndo);
+    else if (hadUndo && !undoEntry) $('toast').hidden = true;
+    return true;
+  }
+
+  function saveLocally(next) {
+    if (corruptSnapshot !== undefined) {
       reportError('Recover or replace the unreadable workspace before making changes.');
       return false;
     }
@@ -98,13 +122,6 @@
     } catch {
       storageIssue = 'Browser storage is unavailable. Export a backup before leaving this page.';
     }
-    const hadUndo = Boolean(undoEntry);
-    if (canUndo) undoEntry = { workspace, revision: next.revision, restoresBackup: canUndo === 'restore' };
-    else if (next.revision !== workspace.revision) undoEntry = undefined;
-    workspace = next;
-    if (render) renderAll(true);
-    if (message || storageIssue) notify(storageIssue ? `${message || 'Updated in this tab.'} ${storageIssue}` : message, canUndo);
-    else if (hadUndo && !undoEntry) $('toast').hidden = true;
     return true;
   }
 
@@ -112,9 +129,9 @@
     return commit({ ...workspace, preferences: { ...workspace.preferences, ...preferences } }, '', false, false);
   }
 
-  function change(command, message, options = {}) {
+  async function change(command, message, options = {}) {
     try {
-      return commit(applyCommand(workspace, command), message, options.undo, options.render !== false);
+      return await commit(applyCommand(workspace, command), message, options.undo, options.render !== false);
     } catch (error) {
       reportError(error.message);
       return false;
@@ -136,7 +153,8 @@
     $('phone-nav').innerHTML = destinations.map(nav).join('');
     const inBoard = state.view === 'board';
     const heading = inBoard ? workspace.project : destinations.find(([id]) => id === state.view)[1];
-    $('topbar').innerHTML = `<div class="topbar-heading"><h1>${esc(heading)}</h1></div>
+    const mode = cloudWorkspace ? '<span class="topbar-subtitle">Supabase workspace</span>' : '';
+    $('topbar').innerHTML = `<div class="topbar-heading"><h1>${esc(heading)}</h1>${mode}</div>
       ${inBoard ? `<div class="topbar-actions">${button('search', 'Search tasks', 'search')} ${button('new', 'New task', 'add', true, 'primary')}</div>` : ''}`;
   }
 
@@ -185,7 +203,11 @@
   }
 
   function laneBody(id, tasks) {
-    if (!tasks.length) return `<p class="empty lane-empty">${state.filter.query || state.filter.status || state.filter.workstream ? 'No matching tasks.' : 'No tasks in this lane.'}</p>`;
+    if (!tasks.length) {
+      const { query, status, workstream, archived } = state.filter;
+      const message = query || status || workstream ? 'No matching tasks.' : archived ? 'No archived tasks.' : 'No tasks in this lane.';
+      return `<p class="empty lane-empty">${message}</p>`;
+    }
     const canToggle = id === 'done' && tasks.length > 5;
     const compactCompleted = canToggle && !state.completeExpanded;
     const shown = compactCompleted ? tasks.slice(-5) : tasks;
@@ -199,10 +221,11 @@
   }
 
   function renderBoard(preserveScroll = false) {
-    const storageAlert = startupError || storageIssue;
+    const storageAlert = cloudWorkspace ? '' : startupError || storageIssue;
     const positions = preserveScroll ? new Map([...main.querySelectorAll('.lane-body')].map(node => [node.dataset.dropzone, node.scrollTop])) : new Map();
     const tasks = visibleTasks();
     const lanes = getLanes(tasks);
+    const shownLanes = state.filter.status ? lanes.filter(({ id }) => id === state.filter.status) : lanes;
     const listView = workspace.preferences.layout === 'list';
     const grouped = new Map(STATUSES.map(({ id }) => [id, tasks.filter(task => task.status === id)]));
     const notice = storageAlert ? `<p class="notice" role="alert">${icon('info')} ${esc(storageAlert)}</p>` : '';
@@ -210,7 +233,7 @@
       <p>Create a task or import an existing workspace file.</p>
       ${button('import', 'Import tasks', 'import', true)}</section>`;
     if (listView) {
-      main.innerHTML = `${notice}${starter}<section class="list-view" aria-label="Task list">${lanes.map(({ id, label }) => {
+      main.innerHTML = `${notice}${starter}<section class="list-view" aria-label="Task list">${shownLanes.map(({ id, label }) => {
         const group = grouped.get(id);
         return `<section class="list-lane"><h2>${icon(id)} ${label} <span class="badge">${group.length}</span></h2>
           ${group.map(task => taskCard(task, true)).join('') || '<p class="empty">No matching tasks.</p>'}</section>`;
@@ -227,7 +250,7 @@
           ${lanes.map(({ id, label }) => `<button type="button" class="action-button" data-lane="${id}" aria-pressed="${state.lane === id}">${icon(id)}<span>${label}</span><span class="badge">${grouped.get(id).length}</span></button>`).join('')}
         </div>
       </div>
-      <div class="lanes" data-lane-count="${lanes.length}">${lanes.map(({ id, label }) => `
+      <div class="lanes" data-lane-count="${shownLanes.length}">${shownLanes.map(({ id, label }) => `
         <section class="lane" id="lane-${id}" data-status="${id}" data-selected="${id === state.lane}" data-neighbor="${id === neighbor}" aria-labelledby="title-${id}">
           <div class="lane-head" data-dropzone="${id}"><h2 id="title-${id}">${icon(id)}<span>${label}</span><span class="badge lane-count">${grouped.get(id).length}</span></h2>
           ${state.filter.archived ? '' : button('new', `New task in ${label}`, 'add', false, 'lane-add', `data-status="${id}"`)}</div>
@@ -241,7 +264,7 @@
   }
 
   function renderChangedLanes(statuses) {
-    if (state.view !== 'board' || workspace.preferences.layout !== 'board' || storageIssue) {
+    if (state.view !== 'board' || workspace.preferences.layout !== 'board' || state.filter.status || (!cloudWorkspace && storageIssue)) {
       renderAll();
       return;
     }
@@ -266,8 +289,13 @@
     if (state.view === 'board') renderBoard(preserveScroll);
     if (state.view === 'insights') main.innerHTML = renderInsights(workspace, state.insights, esc, icon);
     if (state.view === 'activity') main.innerHTML = renderActivity(workspace, esc, icon);
-    if (state.view === 'settings') main.innerHTML = renderSettings(workspace, state.settings, esc, icon);
-    if (corruptSnapshot) main.insertAdjacentHTML('afterbegin',
+    if (state.view === 'settings') {
+      main.innerHTML = renderSettings(workspace, state.settings, esc, icon, Boolean(cloudWorkspace));
+      if (state.settings === 'data' && cloudEnabled) {
+        main.querySelector('[role="tabpanel"]').insertAdjacentHTML('afterbegin', renderStorageMode());
+      }
+    }
+    if (!cloudWorkspace && corruptSnapshot !== undefined) main.insertAdjacentHTML('afterbegin',
       `<section class="panel"><h2>Recover saved data</h2><p>The saved workspace could not be opened.</p>
       ${button('download-recovery', 'Download original', 'export', true)}
       ${button('review-recovery', 'Replace saved workspace', 'restore', true)}</section>`);
@@ -277,6 +305,106 @@
     renderShell();
     renderToolbar();
     renderMain(preserveScroll);
+  }
+
+  function renderStorageMode() {
+    const actions = cloudWorkspace
+      ? `${button('cloud-reload', 'Reload cloud workspace', 'restore', true)}
+         ${button('use-local', 'Use local workspace', 'board', true)}
+         ${button('cloud-sign-out', 'Sign out', 'close', true)}`
+      : button('use-cloud', 'Use Supabase workspace', 'settings', true);
+    return `<section class="panel"><h2>Storage mode</h2>
+      <p><strong>${cloudWorkspace ? 'Supabase' : 'Local files'}</strong> is active. Switching storage keeps the two workspaces separate.</p>
+      <div class="form-actions">${actions}</div></section>`;
+  }
+
+  async function cloudOperation(message, run) {
+    if (cloudBusy) return false;
+    cloudBusy = true;
+    const dialog = controls.open ? controls : details.open ? details : null;
+    const status = dialog ? document.createElement('p') : $('cloud-status');
+    if (dialog) {
+      dialog.querySelector('[data-dialog-error]')?.remove();
+      status.className = 'notice';
+      status.setAttribute('role', 'status');
+      dialog.querySelector('.detail-head').after(status);
+    }
+    status.hidden = false;
+    status.textContent = message;
+    try {
+      await run();
+      return true;
+    } catch (error) {
+      reportError(error.message || 'The cloud workspace could not be reached.');
+      return false;
+    } finally {
+      cloudBusy = false;
+      if (dialog) status.remove();
+      else { status.hidden = true; status.textContent = ''; }
+    }
+  }
+
+  function rememberCloud(userId) {
+    try {
+      if (userId) sessionStorage.setItem(cloudModeKey, userId);
+      else sessionStorage.removeItem(cloudModeKey);
+    } catch {
+      // Switching still works for the current page without session storage.
+    }
+  }
+
+  function resetWorkspaceView() {
+    pendingImport = undoEntry = undefined;
+    $('toast').hidden = true;
+    clearTimeout(searchTimer);
+    Object.assign(state.filter, { query: '', workstream: '', status: '', archived: false });
+    Object.assign(state, { lane: 'progress', completeExpanded: false, showSearch: false });
+    if (controls.open) controls.close();
+    renderAll();
+    main.focus({ preventScroll: true });
+  }
+
+  async function loadCloud(session) {
+    const userId = session.user.id;
+    const row = await cloud.load(userId);
+    const loaded = row ? createWorkspace(row.workspace) : createWorkspace();
+    if (!cloudWorkspace) localWorkspace = workspace;
+    cloudWorkspace = { userId, version: row?.version ?? null };
+    workspace = loaded;
+    rememberCloud(userId);
+    resetWorkspaceView();
+  }
+
+  async function useCloud(credentials) {
+    if (!cloudEnabled || cloudWorkspace) return false;
+    return cloudOperation('Opening Supabase workspace…', async () => {
+      cloud ??= await window.ReifoldCloud.create(cloudConfig);
+      const session = credentials
+        ? await cloud.signIn(credentials.email, credentials.password)
+        : await cloud.getSession();
+      if (session) await loadCloud(session);
+      else if (credentials) throw new Error('Sign-in did not return a session.');
+      else showControls('Sign in to Reifold', `<form class="detail-body" data-form="cloud-sign-in">
+        <div class="form-grid">
+          <label>Email<input name="email" type="email" autocomplete="username" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        </div>
+        <footer class="dialog-actions"><button type="submit" class="action-button primary">Sign in</button></footer></form>`);
+    });
+  }
+
+  function useLocal() {
+    rememberCloud();
+    cloudWorkspace = undefined;
+    workspace = localWorkspace;
+    localWorkspace = undefined;
+    try {
+      const actual = localStorage.getItem(storageKey);
+      if (actual !== storedSnapshot) location.reload();
+    } catch {
+      // The in-memory local copy remains available for export.
+    }
+    resetWorkspaceView();
   }
 
   function setHash(hash, replace = false, routeState = null) {
@@ -391,13 +519,13 @@
     return `TASK-${index}`;
   }
 
-  function moveTask(id, status, beforeId) {
+  async function moveTask(id, status, beforeId) {
     const task = taskById(id);
     if (!task) return;
     const sameLane = task.status === status;
     if (sameLane && !beforeId && workspace.tasks.filter(item => !item.archived && item.status === status).at(-1) === task) return;
     const message = sameLane ? `${id} reordered in ${labelOf(status)}.` : `${id} moved to ${labelOf(status)}.`;
-    if (change({ type: 'move', id, status, beforeId }, message, { undo: true, render: false })) {
+    if (await change({ type: 'move', id, status, beforeId }, message, { undo: true, render: false })) {
       renderChangedLanes(new Set([task.status, status]));
       if (details.open) {
         openTask(id, false);
@@ -439,14 +567,16 @@
   async function readImport(file, mode) {
     try {
       if (file.size > 12 * 1024 * 1024) throw new Error('Choose a file smaller than 12 MB.');
+      const source = workspace;
       const content = await file.text();
-      const revision = workspace.revision;
+      if (workspace !== source || cloudBusy) throw new Error('The workspace changed. Choose the file again.');
       const preview = previewImport(file.name, content, workspace, mode);
-      pendingImport = { ...preview, revision, mode };
+      pendingImport = { ...preview, source, mode };
       const title = mode === 'restore' ? 'Review restore' : 'Review import';
       const list = (label, items) => items.length ? `<section><h3>${label}</h3><ul>${items.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>` : '';
       showControls(title, `<div class="detail-body"><p><strong>${esc(file.name)}</strong></p>
         ${preview.workspace ? `<p>${mode === 'restore' ? `${preview.added} tasks in this backup.` : `${preview.added} task(s) added, ${preview.updated} updated.`}</p>
+          ${cloudWorkspace ? '<p>Applying will upload these records to the signed-in Supabase workspace.</p>' : ''}
           ${mode === 'restore' ? '<p>This replaces the current workspace and preferences. Export a backup first if you need a separate copy.</p>' : ''}
           <p>Result: ${preview.workspace.measurements.length} measurements, ${preview.workspace.costs.length} send-cost records, ${preview.workspace.gate.length} release checks.</p>` : '<p>No workspace changes will be made.</p>'}
         ${list('Errors', preview.errors)}${list('Changes to review', preview.warnings)}
@@ -489,11 +619,12 @@
     if (focusFilters) toolbar.querySelector('[data-action="filters"]')?.focus();
   }
 
-  function actions(action, target) {
+  async function actions(action, target) {
+    if (cloudBusy) return;
     const task = taskById(details.dataset.taskId);
     switch (action) {
       case 'rail':
-        setBoardPreference({ rail: workspace.preferences.rail === 'expanded' ? 'collapsed' : 'expanded' });
+        await setBoardPreference({ rail: workspace.preferences.rail === 'expanded' ? 'collapsed' : 'expanded' });
         renderShell();
         $('rail-header').querySelector('[data-action="rail"]').focus();
         break;
@@ -514,7 +645,7 @@
       case 'layout-board':
       case 'layout-list':
         if (workspace.preferences.layout !== action.slice(7)) {
-          setBoardPreference({ layout: action.slice(7) });
+          await setBoardPreference({ layout: action.slice(7) });
           filterChanged();
           toolbar.querySelector(`[data-action="${action}"]`).focus();
         }
@@ -554,7 +685,7 @@
         break;
       }
       case 'archive':
-        if (task && change({ type: 'archive', id: task.id }, `${task.id} ${task.archived ? 'restored' : 'archived'}.`, { undo: true })) closeDetail();
+        if (task && await change({ type: 'archive', id: task.id }, `${task.id} ${task.archived ? 'restored' : 'archived'}.`, { undo: true })) closeDetail();
         break;
       case 'undo':
         if (undoEntry?.revision === workspace.revision) {
@@ -564,7 +695,7 @@
             ...(undoEntry.restoresBackup ? previous.history : workspace.history),
             { type: 'undo', title: 'Undid the last change', at: new Date().toISOString() },
           ] };
-          if (commit(next, 'Change undone.') && details.open) {
+          if (await commit(next, 'Change undone.') && details.open) {
             if (taskById(details.dataset.taskId)) openTask(details.dataset.taskId, false);
             else closeDetail();
           }
@@ -577,18 +708,19 @@
         $('import-file').click();
         break;
       case 'apply-import':
-        if (pendingImport?.workspace && pendingImport.revision === workspace.revision) {
+        if (pendingImport?.workspace && pendingImport.source === workspace) {
           const next = pendingImport.workspace;
           const restored = pendingImport.mode === 'restore';
           const oldStartupError = startupError;
           startupError = '';
-          if (commit(next, restored ? 'Backup restored.' : 'Import applied.', restored ? 'restore' : true)) {
+          if (await commit(next, restored ? 'Backup restored.' : 'Import applied.', restored ? 'restore' : true)) {
             controls.close();
             pendingImport = undefined;
             if (restored) {
               Object.assign(state.filter, { query: '', workstream: '', status: '', archived: false });
               state.showSearch = false;
               state.lane = 'progress';
+              renderAll();
             }
             main.focus({ preventScroll: true });
           } else startupError = oldStartupError;
@@ -607,10 +739,10 @@
         download('reifold-activity.json', 'application/json', JSON.stringify({ project: workspace.project, history: workspace.history }, null, 2));
         break;
       case 'download-recovery':
-        if (corruptSnapshot) download('reifold-recovery.json', 'application/octet-stream', corruptSnapshot);
+        if (corruptSnapshot !== undefined) download('reifold-recovery.json', 'application/octet-stream', corruptSnapshot);
         break;
       case 'review-recovery':
-        if (corruptSnapshot) showControls('Replace unreadable workspace', `<div class="detail-body">
+        if (corruptSnapshot !== undefined) showControls('Replace unreadable workspace', `<div class="detail-body">
           <p>This overwrites the unreadable browser copy with the workspace currently shown. Download the original first to keep a copy.</p>
           <footer class="dialog-actions">${button('download-recovery', 'Download original', 'export', true)}
           ${button('replace-recovery', 'Replace browser copy', 'restore', true, 'primary')}</footer></div>`);
@@ -618,10 +750,31 @@
       case 'replace-recovery': {
         const original = corruptSnapshot;
         corruptSnapshot = undefined;
-        if (commit(workspace, 'Browser workspace replaced.')) controls.close();
+        if (await commit(workspace, 'Browser workspace replaced.')) controls.close();
         else corruptSnapshot = original;
         break;
       }
+      case 'use-cloud':
+        await useCloud();
+        break;
+      case 'use-local':
+        if (cloudWorkspace) useLocal();
+        break;
+      case 'cloud-reload':
+        if (!cloudWorkspace) break;
+        await cloudOperation('Reloading cloud workspace…', async () => {
+          const session = await cloud.getSession();
+          if (!session || session.user.id !== cloudWorkspace.userId) {
+            useLocal();
+            throw new Error('The cloud session ended. Sign in again from Data settings.');
+          }
+          await loadCloud(session);
+        });
+        break;
+      case 'cloud-sign-out':
+        if (!cloudWorkspace) break;
+        if (await cloudOperation('Signing out…', () => cloud.signOut())) useLocal();
+        break;
     }
   }
 
@@ -630,6 +783,7 @@
     if (!target) return;
     const { view, action, section, lane, insightWorkstream, insightStatus, task } = target.dataset;
     if (target instanceof HTMLAnchorElement && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+    if (cloudBusy) { event.preventDefault(); return; }
     if (view) { event.preventDefault(); go(view); }
     else if (task) { event.preventDefault(); if (controls.open) controls.close(); openTask(task); }
     else if (action) actions(action, target);
@@ -649,16 +803,17 @@
     }
   });
 
-  document.addEventListener('submit', event => {
+  document.addEventListener('submit', async event => {
     const form = event.target;
     if (!form.dataset.form) return;
     event.preventDefault();
+    if (cloudBusy) return;
     const values = Object.fromEntries(new FormData(form));
     switch (form.dataset.form) {
       case 'task': {
         const editing = form.dataset.edit === 'true';
         const id = editing ? details.dataset.taskId : values.id.trim();
-        if (change({ type: editing ? 'edit' : 'create', id, task: values }, editing ? 'Task updated.' : 'Task created.', { undo: true })) openTask(id);
+        if (await change({ type: editing ? 'edit' : 'create', id, task: values }, editing ? 'Task updated.' : 'Task created.', { undo: true }) && details.open) openTask(id);
         break;
       }
       case 'filters':
@@ -667,18 +822,21 @@
         filterChanged(true);
         break;
       case 'preferences':
-        change({ type: 'settings', preferences: values }, 'Appearance updated.');
+        await change({ type: 'settings', preferences: values }, 'Appearance updated.');
         main.querySelector('[data-form="preferences"] button[type="submit"]')?.focus();
         break;
       case 'workspace':
-        change({ type: 'settings', project: values.project, preferences: { layout: values.layout } }, 'Workspace updated.');
+        await change({ type: 'settings', project: values.project, preferences: { layout: values.layout } }, 'Workspace updated.');
         main.querySelector('[data-form="workspace"] button[type="submit"]')?.focus();
         break;
       case 'rename-workstream':
-        if (change({ type: 'rename-workstream', from: values.from, to: values.to }, 'Workstream renamed.', { undo: true })) {
+        if (await change({ type: 'rename-workstream', from: values.from, to: values.to }, 'Workstream renamed.', { undo: true })) {
           if (state.filter.workstream === values.from) state.filter.workstream = values.to.trim();
           main.querySelector('[data-form="rename-workstream"] button[type="submit"]')?.focus();
         }
+        break;
+      case 'cloud-sign-in':
+        await useCloud(values);
         break;
     }
   });
@@ -752,5 +910,18 @@
   });
 
   renderAll();
+  if (cloudEnabled) {
+    let cloudUser;
+    try { cloudUser = sessionStorage.getItem(cloudModeKey); } catch {}
+    if (cloudUser) {
+      const restored = await cloudOperation('Opening cloud workspace…', async () => {
+        cloud = await window.ReifoldCloud.create(cloudConfig);
+        const session = await cloud.getSession();
+        if (session?.user.id !== cloudUser) throw new Error('Your cloud session ended. The local workspace is active.');
+        await loadCloud(session);
+      });
+      if (!restored) rememberCloud();
+    }
+  }
   route();
 })();

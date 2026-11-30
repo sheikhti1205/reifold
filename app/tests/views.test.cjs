@@ -42,3 +42,9 @@ test('settings expose validated data entry and a full backup action', () => {
     assert.match(content, new RegExp(`data-action="${action}"`));
   }
 });
+
+test('data settings reflect where the active workspace is saved', () => {
+  const workspace = createWorkspace();
+  assert.match(renderSettings(workspace, 'data'), /stays in this browser/);
+  assert.match(renderSettings(workspace, 'data', undefined, undefined, true), /saved to your Supabase account/);
+});
