@@ -122,7 +122,7 @@
     const tasks = collectTasks(records(input.tasks, 'Tasks'), errors, []);
     if (errors.length) throw new Error(errors.join('\n'));
     return {
-      schema_version: 1, project: string(input.project) || 'Reifold',
+      schema_version: 1, project: string(input.project) || 'ReiFold',
       revision: Number.isSafeInteger(input.revision) && input.revision >= 0 ? input.revision : 0,
       tasks, measurements: metricRecords(input.measurements, 'Measurements', ['n', 'min', 'median', 'max', 'target']),
       costs: metricRecords(input.costs ?? input.send_cost_points, 'Send costs', ['batch_size', 'value']),
@@ -215,7 +215,7 @@
       }
       return { measurements, costs };
     }
-    throw new Error('Use a Reifold task or measurement template.');
+    throw new Error('Use a ReiFold task or measurement template.');
   }
 
   function previewImport(filename, text, workspace, mode = 'merge') {
@@ -227,11 +227,11 @@
       if (!input || typeof input !== 'object') throw new Error('Expected an object or array of records.');
       if (input.schema_version !== undefined && ![1, 2].includes(input.schema_version)) throw new Error('Unsupported workspace schema version.');
       if (mode === 'restore') {
-        if (input.schema_version === 2) throw new Error('Use Import for a v3 workspace file. Restore requires a full Reifold JSON backup.');
+        if (input.schema_version === 2) throw new Error('Use Import for a v3 workspace file. Restore requires a full ReiFold JSON backup.');
         const collections = ['tasks', 'measurements', 'costs', 'gate', 'history'];
         if (input.schema_version !== 1 || collections.some(key => !Array.isArray(input[key])) ||
             !input.preferences || !string(input.project) || !Number.isSafeInteger(input.revision) || input.revision < 0) {
-          throw new Error('Restore requires a full Reifold JSON backup.');
+          throw new Error('Restore requires a full ReiFold JSON backup.');
         }
         const next = createWorkspace(input);
         next.revision = workspace.revision + 1;

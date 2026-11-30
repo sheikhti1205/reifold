@@ -101,7 +101,7 @@ test('a task-only import cannot wipe a workspace through restore', () => {
   const archive = JSON.stringify({ schema_version: 1, project: 'Other', tasks: [], preferences: {} });
   const preview = previewImport('tasks.json', archive, workspace, 'restore');
   assert.equal(preview.workspace, null);
-  assert.match(preview.errors[0], /full Reifold JSON backup/);
+  assert.match(preview.errors[0], /full ReiFold JSON backup/);
   assert.equal(workspace.tasks[0].title, 'Keep');
 });
 

@@ -142,10 +142,11 @@
     const prefs = workspace.preferences;
     for (const key of ['theme', 'accent', 'text', 'motion']) document.documentElement.dataset[key] = prefs[key];
     document.body.dataset.rail = prefs.rail;
-    document.title = workspace.project === 'Reifold' ? 'Reifold' : `${workspace.project} · Reifold`;
+    const namedAfterApp = workspace.project.toLowerCase() === 'reifold';
+    document.title = namedAfterApp ? 'ReiFold' : `${workspace.project} · ReiFold`;
     const expanded = prefs.rail === 'expanded';
     const railLabel = expanded ? 'Collapse sidebar' : 'Expand sidebar';
-    $('rail-header').innerHTML = `<a href="#board" data-view="board" class="brand" aria-label="Reifold board"><span class="brand-mark" aria-hidden="true">${icon('board')}</span><span class="rail-label">Reifold</span></a>
+    $('rail-header').innerHTML = `<a href="#board" data-view="board" class="brand" aria-label="ReiFold board"><span class="brand-mark" aria-hidden="true">${icon('board')}</span><span class="rail-label">ReiFold</span></a>
       ${button('rail', railLabel, expanded ? 'sidebar' : 'sidebar-open', false, 'rail-toggle', `aria-expanded="${expanded}" aria-controls="rail-links"`)}`;
     const nav = ([id, label, glyph]) => `<a class="nav-item" href="#${id}" data-view="${id}" aria-label="${label}" title="${label}"${state.view === id ? ' aria-current="page"' : ''}>${icon(glyph)}<span class="rail-label">${label}</span></a>`;
     $('rail-links').innerHTML = destinations.slice(0, -1).map(nav).join('');
@@ -384,8 +385,8 @@
         : await cloud.getSession();
       if (session) await loadCloud(session);
       else if (credentials) throw new Error('Sign-in did not return a session.');
-      else showControls('Sign in to Reifold', `<form class="detail-body" data-form="cloud-sign-in">
-        <p>Use the email and password set up for your Reifold workspace.</p>
+      else showControls('Sign in to ReiFold', `<form class="detail-body" data-form="cloud-sign-in">
+        <p>Use the email and password set up for your ReiFold workspace.</p>
         <div class="form-grid">
           <label>Email<input name="email" type="email" autocomplete="username" required></label>
           <label>Password<input name="password" type="password" autocomplete="current-password" required></label>

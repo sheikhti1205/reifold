@@ -38,7 +38,7 @@ const SHORT_FLAGS = { h: 'help' };
 const WRITE_FLAGS = ['apply', 'out', 'in-place', 'force'];
 
 const USAGE = [
-  'Reifold workspace CLI',
+  'ReiFold workspace CLI',
   '',
   'Usage:',
   '  node app/cli.cjs <command> [argument] [options]',

@@ -365,7 +365,7 @@
     return `<section class="panel"><h2>Workspace</h2><p class="panel-note">The workspace name appears above the board and in backups.</p>`
       + '<form data-form="workspace"><div class="form-grid">'
       + '<label class="form-field"><span>Workspace name</span>'
-      + `<input type="text" name="project" value="${e(String(workspace.project ?? ''))}" placeholder="Reifold" maxlength="80" autocomplete="off" required>`
+      + `<input type="text" name="project" value="${e(String(workspace.project ?? ''))}" placeholder="ReiFold" maxlength="80" autocomplete="off" required>`
       + '</label>'
       + selectField('layout', 'Default layout', choice(preferences.layout, LAYOUTS), LAYOUTS, 'Board opens columns; list opens one sorted list.', e)
       + '<div class="form-actions"><button type="submit" class="action-button primary">Save workspace</button></div></div></form>'
@@ -403,7 +403,7 @@
       + actionCard('Import file', 'Choose JSON, CSV, TSV or Markdown. The import is checked before it changes the workspace.', 'import', 'Import', 'import', e, ico)
       + actionCard('Export backup', 'Download a complete JSON backup of tasks, measurements, send costs, release gate, settings and recorded changes.', 'export-json', 'Export JSON', 'export', e, ico)
       + actionCard('Export tasks', 'Download active tasks as CSV for spreadsheets. Measurements, gate records and settings are not included.', 'export-csv', 'Export CSV', 'export', e, ico)
-      + actionCard('Restore workspace', 'Replace this workspace with a full Reifold JSON backup. Export a backup first to keep the current data.', 'restore', 'Restore', 'restore', e, ico)
+      + actionCard('Restore workspace', 'Replace this workspace with a full ReiFold JSON backup. Export a backup first to keep the current data.', 'restore', 'Restore', 'restore', e, ico)
       + '</div></section>';
   }
 

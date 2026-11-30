@@ -1,4 +1,4 @@
-name: Reifold checks
+name: ReiFold checks
 on:
   push:
   pull_request:
@@ -58,7 +58,7 @@ jobs:
           if (!url && !publishableKey) process.exit(0);
           if (!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
               !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey)) {
-            throw new Error('Set both Reifold Supabase repository variables to valid public client values.');
+            throw new Error('Set both ReiFold Supabase repository variables to valid public client values.');
           }
           const path = '_site/index.html';
           const html = fs.readFileSync(path, 'utf8');

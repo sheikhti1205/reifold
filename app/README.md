@@ -47,7 +47,7 @@ The app keeps its workspace in browser storage, which is scoped to the origin: s
 host and port. Treat one HTTPS address as the canonical home of the workspace.
 
 - On the same browser profile, load the app from the same HTTPS origin each time.
-  Reifold does not sync data between browsers or devices.
+  ReiFold does not sync data between browsers or devices.
 - `http://localhost:...`, a preview deployment and the production address each keep a
   separate workspace. Changing the origin does not copy data between them.
 - From Settings → Data, export a backup from the old origin and restore it on the
@@ -62,14 +62,14 @@ The link does not transfer task data. Share a backup separately when moving data
 
 ## Workspace storage
 
-Reifold starts with the local workspace. It keeps edits in your current browser
+ReiFold starts with the local workspace. It keeps edits in your current browser
 and can import or export files from **Settings → Data**. The CLI works with
 workspace files independently of the browser and Supabase.
 
 If Supabase is configured, choose **Settings → Data → Use Supabase workspace**
 and sign in with an account provisioned by the site's administrator. The
 selected cloud workspace reopens when you reload that tab. On another device,
-choose Supabase mode and sign in to the same Reifold account.
+choose Supabase mode and sign in to the same ReiFold account.
 
 Local and cloud workspaces are separate. To copy data between them, export a
 JSON backup in one mode, switch modes, then choose **Import** to merge tasks
@@ -79,13 +79,13 @@ retrying your edit.
 
 ## Publish to GitHub Pages
 
-Set the Pages publishing source to **GitHub Actions**. The Reifold workflow runs
+Set the Pages publishing source to **GitHub Actions**. The ReiFold workflow runs
 the workspace tests and publishes only the browser app files from `main`. The
 CLI, test files, and optional private workspace snapshot are excluded from the
 site.
 
 For optional Supabase mode, apply the SQL in `supabase/migrations/` to your
-Reifold Supabase project and provision users under **Authentication → Users**.
+ReiFold Supabase project and provision users under **Authentication → Users**.
 In GitHub's repository Actions variables, set `REIFOLD_SUPABASE_URL` and
 `REIFOLD_SUPABASE_PUBLISHABLE_KEY`. These values are included in the public
 site. Use the publishable key; the browser never needs a secret or service-role

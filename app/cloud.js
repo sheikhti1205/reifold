@@ -1,4 +1,4 @@
-/* Reifold cloud workspace adapter.
+/* ReiFold cloud workspace adapter.
  * Classic browser script: exposes window.ReifoldCloud.
  * Loads the pinned Supabase browser build only when create() is called.
  */

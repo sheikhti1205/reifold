@@ -1,4 +1,4 @@
--- Reifold workspace storage: one JSON workspace per user. `version` is the
+-- ReiFold workspace storage: one JSON workspace per user. `version` is the
 -- optimistic-concurrency token: the client updates with `owner_id` and the
 -- previous `version` in the filter and a fresh `version` in the body.
 
@@ -11,7 +11,7 @@ create table public.reifold_workspaces (
 );
 
 comment on table public.reifold_workspaces is
-  'Saved Reifold workspace per user; version is the optimistic concurrency token.';
+  'Saved ReiFold workspace per user; version is the optimistic concurrency token.';
 
 alter table public.reifold_workspaces enable row level security;
 

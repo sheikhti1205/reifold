@@ -1,5 +1,5 @@
 /* ============================================================================
-   Reifold — comfortable Material 3 Expressive workspace
+   ReiFold: comfortable Material 3 Expressive workspace
    ----------------------------------------------------------------------------
    One stylesheet for the app shell, board, list, table, dialogs and settings.
    No images, no icon fonts, no measurement scripts. Lanes size with flex and
@@ -99,7 +99,7 @@
   --md-on-tertiary-container: light-dark(#25093f, #eedbff);
 }
 
-/* accent choices — only primary/secondary/focus roles change */
+/* accent choices: only primary/secondary/focus roles change */
 :root,
 html[data-accent="iris"],
 body[data-accent="iris"] {
@@ -146,7 +146,7 @@ body[data-accent="amber"] {
   --md-focus-ring: light-dark(#7a5900, #f5c34a);
 }
 
-/* theme selector — light-dark() resolves against color-scheme */
+/* theme selector: light-dark() resolves against color-scheme */
 html[data-theme="light"],
 body[data-theme="light"] { color-scheme: light; }
 html[data-theme="dark"],
@@ -156,7 +156,7 @@ body[data-theme="system"],
 html[data-theme="auto"],
 body[data-theme="auto"] { color-scheme: light dark; }
 
-/* text scale — everything grows together, metadata never drops below 14 */
+/* text scale: everything grows together, metadata never drops below 14 */
 html[data-text="large"],
 body[data-text="large"] {
   --fs-body: 18px;

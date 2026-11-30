@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "Reifold workspace backup",
+  "title": "ReiFold workspace backup",
   "type": "object",
   "required": ["schema_version", "project", "revision", "tasks", "measurements", "costs", "gate", "history", "preferences"],
   "properties": {
