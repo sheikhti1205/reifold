@@ -53,9 +53,9 @@ test('no screen shows data-model or implementation terms', () => {
   }
 });
 
-test('no screen shows placeholder copy or a broken value', () => {
+test('no screen shows filler text or a broken value', () => {
   for (const [name, text] of Object.entries(empty)) {
-    assert.deepEqual(hits(text, rules.placeholder), [], `${name} contains placeholder copy`);
+    assert.deepEqual(hits(text, rules.placeholder), [], `${name} contains filler text`);
     for (const broken of ['undefined', 'NaN', '[object Object]']) {
       assert.ok(!text.includes(broken), `${name} renders ${broken}`);
     }
