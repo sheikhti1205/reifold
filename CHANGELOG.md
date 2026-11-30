@@ -40,9 +40,11 @@ the browser prototype.
   Archived module, and returns from there with Restore. Both moves write an
   activity line.
 - A project draws its tasks as a list or as a board, chosen beside the project's
-  name. A board keeps one column per status in the project's own order, counts
-  each column and still shows an empty one. The choice is stored with the
-  project's view, so the project reopens in the layout it was left in.
+  name. A board keeps one section per status in the project's own order and
+  counts each one. A wide window draws the sections as columns that scroll
+  sideways; a phone stacks them down the page, so no card is cut in half at the
+  screen edge. The choice is stored with the project's view, so the project
+  reopens in the layout it was left in.
 - Inbox reads the changes the app recorded, newest first and grouped by day.
   Creating, completing, reopening, archiving and deleting a task, and creating,
   renaming, archiving, restoring or deleting a project, each write one line with

@@ -202,8 +202,11 @@ object is written with it in the same repository call, so the two cannot be
 updated by different code paths.
 
 The switch sits beside the project's name because it changes the whole module
-rather than one row. Board keeps a column for every status in the project's own
+rather than one row. Board keeps a section for every status in the project's own
 order, including an empty one, so the board says where work is not as well as
-where it is, and the columns scroll sideways while the page still scrolls down.
-Both layouts read the same task stream and the same completion toggle, so a
-completion on the board is the same write as one in the list.
+where it is. A window below 600dp stacks those sections down the page and shows
+an empty status as its label and count: a column narrow enough to reveal the next
+one would cut cards in half, and a phone has no width to spare. Wider windows draw
+280dp columns that scroll sideways while the page still scrolls down. Both
+layouts read the same task stream and the same completion toggle, so a completion
+on the board is the same write as one in the list.
