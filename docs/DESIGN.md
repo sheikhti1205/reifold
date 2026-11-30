@@ -15,6 +15,18 @@ Copy is part of the design. Labels, empty states and errors follow
 [`CONTENT.md`](CONTENT.md), and a screen that reads as generic or padded is not
 finished, however it looks.
 
+## Direction
+
+One structural idea carries the identity: a fold. The mark is a folded tile, a
+module header creases into the rows it names, and a detail pane opens from the
+edge it belongs to. Because the idea is structural, it survives every screen and
+does not need decoration to be recognisable.
+
+Everything else stays quiet. One accent for selection and the primary action,
+hairlines between rows, small radii, elevation only for overlays. Every view of a
+task edits the same task, so the interface never becomes a second source of
+truth.
+
 ## Mark
 
 The ReiFold mark is a tile with its top-right corner peeled away, leaving a gap
