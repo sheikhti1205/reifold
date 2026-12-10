@@ -10,127 +10,195 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * One radius family: chips and inputs, cards and row groups, sheets and dialogs.
- * A pill is reserved for the completion control, never for ordinary surfaces.
+ * One radius family across the full Expressive scale. Chips and inputs take the
+ * small end, row groups and cards the middle, sheets and dialogs the large end.
+ * A component picks the slot that matches how much surface it covers, so a
+ * larger radius always means a larger moment.
  */
 object Radius {
-    val small = 8.dp
-    val medium = 12.dp
-    val large = 20.dp
+    val xs = 6.dp
+    val small = 10.dp
+    val medium = 14.dp
+    val large = 22.dp
+    val extraLarge = 28.dp
+    val largeIncreased = 26.dp
+    val extraLargeIncreased = 32.dp
+    val extraExtraLarge = 36.dp
 }
 
 internal val ReiFoldShapes = Shapes(
-    extraSmall = RoundedCornerShape(Radius.small),
+    extraSmall = RoundedCornerShape(Radius.xs),
     small = RoundedCornerShape(Radius.small),
     medium = RoundedCornerShape(Radius.medium),
     large = RoundedCornerShape(Radius.large),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraLarge = RoundedCornerShape(Radius.extraLarge),
+    largeIncreased = RoundedCornerShape(Radius.largeIncreased),
+    extraLargeIncreased = RoundedCornerShape(Radius.extraLargeIncreased),
+    extraExtraLarge = RoundedCornerShape(Radius.extraExtraLarge),
 )
 
 /**
  * System sans with a fixed hierarchy. Sizes are sp so the user's font scale
  * applies; nothing in the app overrides them with hard-coded text sizes.
+ *
+ * Every style carries an emphasised partner one weight step heavier. The base
+ * style stays for body text and secondary labels; the emphasised partner is for
+ * the one element a screen or surface is about.
  */
+private val DisplayLarge = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 40.sp,
+    lineHeight = 48.sp,
+    letterSpacing = (-0.5).sp,
+)
+
+private val DisplayMedium = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 32.sp,
+    lineHeight = 40.sp,
+    letterSpacing = (-0.4).sp,
+)
+
+private val DisplaySmall = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 28.sp,
+    lineHeight = 36.sp,
+    letterSpacing = (-0.3).sp,
+)
+
+private val HeadlineLarge = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 26.sp,
+    lineHeight = 34.sp,
+    letterSpacing = (-0.2).sp,
+)
+
+private val HeadlineMedium = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 24.sp,
+    lineHeight = 32.sp,
+    letterSpacing = (-0.2).sp,
+)
+
+private val HeadlineSmall = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 20.sp,
+    lineHeight = 28.sp,
+    letterSpacing = (-0.1).sp,
+)
+
+private val TitleLarge = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 17.sp,
+    lineHeight = 24.sp,
+)
+
+private val TitleMedium = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Medium,
+    fontSize = 16.sp,
+    lineHeight = 24.sp,
+)
+
+private val TitleSmall = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Medium,
+    fontSize = 14.sp,
+    lineHeight = 20.sp,
+)
+
+private val BodyLarge = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Normal,
+    fontSize = 16.sp,
+    lineHeight = 24.sp,
+)
+
+private val BodyMedium = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Normal,
+    fontSize = 15.sp,
+    lineHeight = 22.sp,
+)
+
+private val BodySmall = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Normal,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
+)
+
+private val LabelLarge = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Medium,
+    fontSize = 14.sp,
+    lineHeight = 20.sp,
+    letterSpacing = 0.1.sp,
+)
+
+private val LabelMedium = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Medium,
+    fontSize = 13.sp,
+    lineHeight = 18.sp,
+    letterSpacing = 0.2.sp,
+)
+
+private val LabelSmall = TextStyle(
+    fontFamily = FontFamily.Default,
+    fontWeight = FontWeight.Medium,
+    fontSize = 12.sp,
+    lineHeight = 16.sp,
+    letterSpacing = 0.6.sp,
+)
+
+/** One weight step heavier, which is all an emphasised style needs to lead. */
+private fun TextStyle.emphasised(): TextStyle = copy(
+    fontWeight = if (fontWeight.weight < FontWeight.SemiBold.weight) {
+        FontWeight.SemiBold
+    } else {
+        FontWeight.Bold
+    },
+)
+
 internal val ReiFoldTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 40.sp,
-        lineHeight = 48.sp,
-        letterSpacing = (-0.5).sp,
-    ),
-    displayMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = (-0.4).sp,
-    ),
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.3).sp,
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 26.sp,
-        lineHeight = 34.sp,
-        letterSpacing = (-0.2).sp,
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.2).sp,
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp,
-        lineHeight = 28.sp,
-        letterSpacing = (-0.1).sp,
-    ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-    ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp,
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-    ),
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        letterSpacing = 0.2.sp,
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.6.sp,
-    ),
+    displayLarge = DisplayLarge,
+    displayMedium = DisplayMedium,
+    displaySmall = DisplaySmall,
+    headlineLarge = HeadlineLarge,
+    headlineMedium = HeadlineMedium,
+    headlineSmall = HeadlineSmall,
+    titleLarge = TitleLarge,
+    titleMedium = TitleMedium,
+    titleSmall = TitleSmall,
+    bodyLarge = BodyLarge,
+    bodyMedium = BodyMedium,
+    bodySmall = BodySmall,
+    labelLarge = LabelLarge,
+    labelMedium = LabelMedium,
+    labelSmall = LabelSmall,
+    displayLargeEmphasized = DisplayLarge.emphasised(),
+    displayMediumEmphasized = DisplayMedium.emphasised(),
+    displaySmallEmphasized = DisplaySmall.emphasised(),
+    headlineLargeEmphasized = HeadlineLarge.emphasised(),
+    headlineMediumEmphasized = HeadlineMedium.emphasised(),
+    headlineSmallEmphasized = HeadlineSmall.emphasised(),
+    titleLargeEmphasized = TitleLarge.emphasised(),
+    titleMediumEmphasized = TitleMedium.emphasised(),
+    titleSmallEmphasized = TitleSmall.emphasised(),
+    bodyLargeEmphasized = BodyLarge.emphasised(),
+    bodyMediumEmphasized = BodyMedium.emphasised(),
+    bodySmallEmphasized = BodySmall.emphasised(),
+    labelLargeEmphasized = LabelLarge.emphasised(),
+    labelMediumEmphasized = LabelMedium.emphasised(),
+    labelSmallEmphasized = LabelSmall.emphasised(),
 )
 
 /** Spacing scale. Only these steps are used inside the app. */

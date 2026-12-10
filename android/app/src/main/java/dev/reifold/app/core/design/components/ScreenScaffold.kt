@@ -74,7 +74,7 @@ fun ScreenColumn(
                     ) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineMediumEmphasized,
                             color = MaterialTheme.colorScheme.onBackground,
                         )
                         if (supporting != null) {
