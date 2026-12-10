@@ -92,7 +92,7 @@ class TaskPlanningTest {
     fun planningADatePutsTheTaskInTheDay() = runBlocking {
         tasks.setPlannedDate(taskId, today)
 
-        assertEquals(listOf(taskId), tasks.observeForDay(today).first().map { it.id })
+        assertEquals(listOf(taskId), tasks.observeForDay(today).first().map { it.task.id })
         assertEquals(today, database.taskDao().find(taskId)?.plannedDate)
     }
 
@@ -121,7 +121,7 @@ class TaskPlanningTest {
         tasks.setDueDate(taskId, today)
         tasks.setDueTime(taskId, LocalTime.of(9, 30), "Asia/Dhaka")
 
-        tasks.clearDueDate()
+        tasks.clearDueDate(taskId)
 
         val task = database.taskDao().find(taskId)
         assertNull(task?.dueDate)
