@@ -37,6 +37,10 @@ class ProjectRepository(
     fun observeStatuses(projectId: String): Flow<List<ProjectStatusEntity>> =
         projectDao.observeStatuses(projectId)
 
+    /** The status a quick capture lands in, before any task exists to choose one. */
+    suspend fun firstStatus(projectId: String): ProjectStatusEntity? =
+        projectDao.firstStatus(projectId)
+
     suspend fun createProject(workspaceId: String, name: String): ProjectEntity {
         val cleanName = validateName(name)
         val now = clock.instant()

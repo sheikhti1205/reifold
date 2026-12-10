@@ -64,6 +64,13 @@ interface ProjectDao {
     @Query("SELECT * FROM project_statuses WHERE id = :id")
     suspend fun findStatus(id: String): ProjectStatusEntity?
 
+    /** The status a new task lands in when nobody has chosen one. */
+    @Query(
+        "SELECT * FROM project_statuses WHERE projectId = :projectId " +
+            "ORDER BY sortOrder, name LIMIT 1",
+    )
+    suspend fun firstStatus(projectId: String): ProjectStatusEntity?
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM project_statuses WHERE projectId = :projectId")
     suspend fun maxStatusOrder(projectId: String): Int
 

@@ -161,7 +161,7 @@ private val LabelSmall = TextStyle(
 
 /** One weight step heavier, which is all an emphasised style needs to lead. */
 private fun TextStyle.emphasised(): TextStyle = copy(
-    fontWeight = if (fontWeight.weight < FontWeight.SemiBold.weight) {
+    fontWeight = if ((fontWeight ?: FontWeight.Normal).weight < FontWeight.SemiBold.weight) {
         FontWeight.SemiBold
     } else {
         FontWeight.Bold

@@ -10,8 +10,10 @@ import dev.reifold.app.R
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.QuickCaptureButton
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
+import dev.reifold.app.core.design.components.SearchField
 import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.components.taskMeta
 import dev.reifold.app.feature.task.TaskNavigator
@@ -19,11 +21,12 @@ import dev.reifold.app.feature.task.TaskNavigator
 /**
  * My Tasks is the flat list behind every project. Home answers what today asks
  * of you; this answers what exists. Rows open the task, whichever project it
- * belongs to.
+ * belongs to, and the search field narrows the list in place.
  */
 @Composable
 fun MyTasksScreen(
     modifier: Modifier = Modifier,
+    onNewTask: () -> Unit,
     viewModel: MyTasksViewModel = viewModel(factory = MyTasksViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -33,10 +36,30 @@ fun MyTasksScreen(
             title = stringResource(R.string.my_tasks_title),
             supporting = stringResource(R.string.my_tasks_supporting),
             modifier = modifier,
+            action = { QuickCaptureButton(onClick = onNewTask) },
         ) {
-            Module(title = stringResource(R.string.my_tasks_all)) {
+            SearchField(
+                query = state.query,
+                onQueryChange = viewModel::search,
+            )
+            Module(
+                title = stringResource(R.string.my_tasks_all),
+                detail = if (state.searching) {
+                    stringResource(
+                        R.string.my_tasks_result_detail,
+                        state.tasks.size,
+                        state.totalCount,
+                    )
+                } else {
+                    null
+                },
+            ) {
                 when {
                     state.loading -> LoadingRow(stringResource(R.string.my_tasks_loading))
+                    state.tasks.isEmpty() && state.searching -> ModuleMessage(
+                        title = stringResource(R.string.my_tasks_search_empty_title),
+                        body = stringResource(R.string.my_tasks_search_empty_body),
+                    )
                     state.tasks.isEmpty() -> ModuleMessage(
                         title = stringResource(R.string.my_tasks_empty_title),
                         body = stringResource(R.string.my_tasks_empty_body),

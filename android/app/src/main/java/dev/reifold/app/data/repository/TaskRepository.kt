@@ -47,12 +47,17 @@ class TaskRepository(
         projectId: String,
         statusId: String,
         title: String,
+        description: String? = null,
         priority: Priority = Priority.NONE,
         dueDate: LocalDate? = null,
         dueTime: LocalTime? = null,
         timeZoneId: String? = null,
     ): TaskEntity {
         val cleanTitle = validateTitle(title)
+        val cleanDescription = description?.trim()?.takeIf { it.isNotEmpty() }
+        require(cleanDescription == null || cleanDescription.length <= MAX_DESCRIPTION_LENGTH) {
+            "A task description is limited to $MAX_DESCRIPTION_LENGTH characters"
+        }
         require((dueTime == null) == (timeZoneId == null)) {
             "A timed deadline needs both a time and a time zone"
         }
@@ -72,6 +77,7 @@ class TaskRepository(
             projectId = projectId,
             statusId = statusId,
             title = cleanTitle,
+            description = cleanDescription,
             priority = priority,
             dueDate = dueDate,
             dueTime = dueTime,

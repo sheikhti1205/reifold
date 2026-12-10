@@ -12,6 +12,7 @@ import dev.reifold.app.R
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.QuickCaptureButton
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TaskRow
@@ -28,6 +29,7 @@ import java.time.format.FormatStyle
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
+    onNewTask: () -> Unit,
     viewModel: HomeViewModel = viewModel(factory = HomeViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -46,6 +48,7 @@ fun HomeScreen(
             title = stringResource(R.string.home_title),
             supporting = date,
             modifier = modifier,
+            action = { QuickCaptureButton(onClick = onNewTask) },
         ) {
             Module(title = stringResource(R.string.home_overdue)) {
                 when {
