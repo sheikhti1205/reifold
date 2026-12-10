@@ -40,7 +40,7 @@ import org.json.JSONObject
 object BackupCodec {
 
     const val FORMAT = "reifold.backup"
-    const val VERSION = 2
+    const val VERSION = 3
 
     fun encode(data: BackupData): String = JSONObject()
         .put("format", FORMAT)
@@ -293,6 +293,7 @@ object BackupCodec {
         .put("updatedAt", item.updatedAt.toString())
         .put("completedAt", item.completedAt.orNull())
         .put("archivedAt", item.archivedAt.orNull())
+        .put("deletedAt", item.deletedAt.orNull())
 
     private fun task(json: JSONObject) = TaskEntity(
         id = json.getString("id"),
@@ -315,6 +316,7 @@ object BackupCodec {
         updatedAt = json.instant("updatedAt"),
         completedAt = json.instantOrNull("completedAt"),
         archivedAt = json.instantOrNull("archivedAt"),
+        deletedAt = json.instantOrNull("deletedAt"),
     )
 
     private fun checklistJson(item: ChecklistItemEntity) = JSONObject()

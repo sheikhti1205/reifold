@@ -165,3 +165,5 @@ the browser prototype.
 - A project's name, description, marker colour and star are edited from its row.
   A starred project sorts above the rest and its row says so, and the project's
   screen shows its description under the title.
+- A backup keeps a task in the trash as trashed. The format now writes the
+  deletion time and is version 3; older files still open.

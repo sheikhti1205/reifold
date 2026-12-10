@@ -515,3 +515,13 @@ state a project already has writes nothing.
 Folders remain unimplemented. They need their own record, a store version with a
 migration, a backup format version and the same tests as every other table, which is
 too much to land safely at the end of this session. No control is shown for them.
+## 2026-12-11: A backup carries the trash
+
+The trash added a deletion time to the task in store version 2, but the backup file
+was never given the field. A file taken while tasks sat in the trash restored them
+as live work, which is exactly the silent loss the format exists to prevent. The
+format now writes the field and moves to version 3; a version 1 or 2 file still
+opens, with no trashed tasks, because there were none in those formats.
+
+The device test covers a trashed task surviving the round trip, and the data test
+covers the old version being accepted.

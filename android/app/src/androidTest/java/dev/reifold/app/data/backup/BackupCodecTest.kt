@@ -21,6 +21,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -148,6 +149,30 @@ class BackupCodecTest {
 
         assertTrue(decoded is BackupDecode.Valid)
         assertEquals(original, (decoded as BackupDecode.Valid).data)
+    }
+
+    @Test
+    fun aTrashedTaskKeepsItsTrashTime() {
+        val original = fullBackup()
+        val trashed = original.copy(
+            tasks = original.tasks.map { it.copy(deletedAt = at) },
+        )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(trashed))
+
+        assertTrue(decoded is BackupDecode.Valid)
+        assertEquals(at, (decoded as BackupDecode.Valid).data.tasks.single().deletedAt)
+    }
+
+    @Test
+    fun anOlderFileVersionStillOpens() {
+        val text = BackupCodec.encode(fullBackup())
+            .replace("\"version\":${BackupCodec.VERSION}", "\"version\":2")
+
+        val decoded = BackupCodec.decode(text)
+
+        assertTrue(decoded is BackupDecode.Valid)
+        assertNull((decoded as BackupDecode.Valid).data.tasks.single().deletedAt)
     }
 
     @Test
