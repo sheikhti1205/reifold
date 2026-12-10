@@ -2,9 +2,6 @@ package dev.reifold.app.core.design.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.FlowRowScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,7 +86,7 @@ fun FilterButton(
  * a draft, so a condition chosen by mistake is abandoned by closing the sheet, and
  * "Clear filter" empties the draft without hiding anything until it is applied.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilterSheet(
     statuses: List<FilterStatus>,
@@ -119,7 +116,7 @@ fun FilterSheet(
             )
 
             if (statuses.isNotEmpty()) {
-                FilterGroup(title = stringResource(R.string.view_filter_status)) {
+                SheetGroup(title = stringResource(R.string.view_filter_status)) {
                     statuses.forEach { status ->
                         FilterChip(
                             selected = status.id in draft.statusIds,
@@ -134,7 +131,7 @@ fun FilterSheet(
                 }
             }
 
-            FilterGroup(title = stringResource(R.string.view_filter_priority)) {
+            SheetGroup(title = stringResource(R.string.view_filter_priority)) {
                 Priority.entries.forEach { priority ->
                     FilterChip(
                         selected = priority in draft.priorities,
@@ -146,7 +143,7 @@ fun FilterSheet(
                 }
             }
 
-            FilterGroup(title = stringResource(R.string.view_filter_due)) {
+            SheetGroup(title = stringResource(R.string.view_filter_due)) {
                 DueFilter.entries.forEach { due ->
                     FilterChip(
                         selected = draft.due == due,
@@ -175,23 +172,6 @@ fun FilterSheet(
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FilterGroup(
-    title: String,
-    content: @Composable FlowRowScope.() -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        SectionLabel(title)
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            content = content,
-        )
     }
 }
 

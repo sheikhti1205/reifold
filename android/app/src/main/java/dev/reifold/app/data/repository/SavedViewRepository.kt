@@ -6,6 +6,9 @@ import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.SavedViewDao
 import dev.reifold.app.data.local.entity.SavedViewEntity
 import dev.reifold.app.data.view.TaskFilter
+import dev.reifold.app.data.view.GroupBy
+import dev.reifold.app.data.view.TaskProperty
+import dev.reifold.app.data.view.TaskSort
 import dev.reifold.app.data.view.ViewConfig
 import dev.reifold.app.data.view.ViewConfigCodec
 import java.time.Clock
@@ -88,6 +91,34 @@ class SavedViewRepository(
             savedViewDao.upsert(
                 view.copy(
                     configJson = ViewConfigCodec.encode(config.copy(filter = filter)),
+                    updatedAt = clock.instant(),
+                ),
+            )
+        }
+    }
+
+    /**
+     * Ordering, grouping and the visible properties are applied together, so the
+     * sheet writes one consistent configuration instead of three half-states.
+     */
+    suspend fun setPresentation(
+        viewId: String,
+        sort: TaskSort,
+        group: GroupBy,
+        visible: Set<TaskProperty>,
+    ) {
+        transactor.inTransaction {
+            val view = savedViewDao.find(viewId)
+                ?: throw IllegalArgumentException("Unknown view")
+            val config = ViewConfigCodec.decode(view.configJson)
+            if (config.sort == sort && config.group == group && config.visible == visible) {
+                return@inTransaction
+            }
+            savedViewDao.upsert(
+                view.copy(
+                    configJson = ViewConfigCodec.encode(
+                        config.copy(sort = sort, group = group, visible = visible),
+                    ),
                     updatedAt = clock.instant(),
                 ),
             )

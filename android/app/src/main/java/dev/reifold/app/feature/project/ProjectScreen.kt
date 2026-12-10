@@ -35,17 +35,28 @@ import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.SectionHeader
 import dev.reifold.app.core.design.components.TaskDialog
 import dev.reifold.app.core.design.components.TaskRow
-import dev.reifold.app.core.design.components.taskMeta
+import dev.reifold.app.core.design.components.ViewOptionsButton
+import dev.reifold.app.core.design.components.ViewOptionsSheet
+import dev.reifold.app.core.design.components.priorityLabel
+import dev.reifold.app.core.design.components.taskMetaLine
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.model.LayoutType
+import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.data.view.DueBucket
+import dev.reifold.app.data.view.GroupBy
 import dev.reifold.app.data.view.TaskFilter
+import dev.reifold.app.data.view.TaskGroupKey
+import dev.reifold.app.data.view.TaskProperty
+import dev.reifold.app.data.view.TaskSort
+import dev.reifold.app.data.view.ViewConfig
 import dev.reifold.app.feature.task.TaskNavigator
 
 /**
- * One project and its tasks, in the layout its view was last left in. A row opens
- * the task; its checkbox completes it without leaving the list. The layout switch
- * sits beside the project's name because it changes how the whole module draws.
+ * One project and its tasks, in the layout and order its view was last left in. A
+ * row opens the task; its checkbox completes it without leaving the list. The
+ * layout switch and the view options sit beside the project's name because both
+ * change how the whole module draws.
  */
 @Composable
 fun ProjectScreen(
@@ -62,6 +73,7 @@ fun ProjectScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
+    var optionsOpen by rememberSaveable { mutableStateOf(false) }
 
     val addAction: (@Composable () -> Unit)? = if (state.canAddTask) {
         {
@@ -79,14 +91,24 @@ fun ProjectScreen(
         null
     }
 
-    val layoutAction: (@Composable () -> Unit)? = if (state.loading) {
+    val customised = state.sort != TaskSort.DEFAULT ||
+        state.groupBy != GroupBy.NONE ||
+        state.visible != ViewConfig.DEFAULT_VISIBLE
+
+    val headerAction: (@Composable () -> Unit)? = if (state.loading) {
         null
     } else {
         {
-            LayoutSwitch(
-                layout = state.layout,
-                onSelect = viewModel::setLayout,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                ViewOptionsButton(
+                    customised = customised,
+                    onClick = { optionsOpen = true },
+                )
+                LayoutSwitch(
+                    layout = state.layout,
+                    onSelect = viewModel::setLayout,
+                )
+            }
         }
     }
 
@@ -103,7 +125,7 @@ fun ProjectScreen(
                 )
             },
             onBack = onBack,
-            action = layoutAction,
+            action = headerAction,
             modifier = modifier,
         ) {
             message?.let {
@@ -114,6 +136,7 @@ fun ProjectScreen(
                             ProjectViewModel.Message.UpdateFailed -> R.string.project_error_update
                             ProjectViewModel.Message.ViewFailed -> R.string.view_error_save
                             ProjectViewModel.Message.FilterFailed -> R.string.view_error_filter
+                            ProjectViewModel.Message.PresentationFailed -> R.string.view_error_options
                         },
                     ),
                     onDismiss = viewModel::messageShown,
@@ -141,31 +164,63 @@ fun ProjectScreen(
             }
 
             when (state.layout) {
-                LayoutType.LIST -> Module(
-                    title = tasksTitle,
-                    action = moduleActions,
-                    detail = filterDetail,
-                ) {
-                    when {
-                        state.loading -> LoadingRow(stringResource(R.string.project_loading))
-                        state.tasks.isEmpty() && state.totalTasks > 0 -> FilteredEmpty(
-                            onClear = { viewModel.setFilter(TaskFilter()) },
-                        )
-                        state.tasks.isEmpty() -> ModuleMessage(
+                LayoutType.LIST -> when {
+                    state.loading -> Module(
+                        title = tasksTitle,
+                        action = moduleActions,
+                        detail = filterDetail,
+                    ) {
+                        LoadingRow(stringResource(R.string.project_loading))
+                    }
+
+                    state.tasks.isEmpty() && state.totalTasks > 0 -> Module(
+                        title = tasksTitle,
+                        action = moduleActions,
+                        detail = filterDetail,
+                    ) {
+                        FilteredEmpty(onClear = { viewModel.setFilter(TaskFilter()) })
+                    }
+
+                    state.tasks.isEmpty() -> Module(
+                        title = tasksTitle,
+                        action = moduleActions,
+                        detail = filterDetail,
+                    ) {
+                        ModuleMessage(
                             title = stringResource(R.string.project_empty_title),
                             body = stringResource(R.string.project_empty_body),
                         )
-                        else -> state.tasks.forEachIndexed { index, row ->
-                            if (index > 0) {
-                                RowSeparator()
+                    }
+
+                    state.groupBy == GroupBy.NONE -> Module(
+                        title = tasksTitle,
+                        action = moduleActions,
+                        detail = filterDetail,
+                    ) {
+                        TaskRowList(
+                            rows = state.tasks,
+                            visible = state.visible,
+                            onOpen = openTask,
+                            onToggle = viewModel::toggle,
+                        )
+                    }
+
+                    else -> {
+                        SectionHeader(
+                            title = tasksTitle,
+                            action = moduleActions,
+                            detail = filterDetail,
+                        )
+                        val statusNames = state.statusOptions.associate { it.id to it.name }
+                        state.groups.forEach { group ->
+                            Module(title = groupLabel(group.key, statusNames)) {
+                                TaskRowList(
+                                    rows = group.rows,
+                                    visible = state.visible,
+                                    onOpen = openTask,
+                                    onToggle = viewModel::toggle,
+                                )
                             }
-                            TaskRow(
-                                title = row.task.title,
-                                meta = taskMeta(row.statusName, row.task.dueDate),
-                                completed = row.task.completedAt != null,
-                                onOpen = { openTask(row.task.id) },
-                                onToggle = { viewModel.toggle(row.task) },
-                            )
                         }
                     }
                 }
@@ -237,7 +292,66 @@ fun ProjectScreen(
                 onDismiss = { filtering = false },
             )
         }
+
+        if (optionsOpen) {
+            ViewOptionsSheet(
+                layout = state.layout,
+                initialSort = state.sort,
+                initialGroup = state.groupBy,
+                initialVisible = state.visible,
+                onApply = { sort, group, visible ->
+                    optionsOpen = false
+                    viewModel.setPresentation(sort, group, visible)
+                },
+                onDismiss = { optionsOpen = false },
+            )
+        }
     }
+}
+
+/** The rows of one module or one group, with hairlines between them. */
+@Composable
+private fun TaskRowList(
+    rows: List<ProjectViewModel.TaskRow>,
+    visible: Set<TaskProperty>,
+    onOpen: (String) -> Unit,
+    onToggle: (TaskEntity) -> Unit,
+) {
+    rows.forEachIndexed { index, row ->
+        if (index > 0) {
+            RowSeparator()
+        }
+        TaskRow(
+            title = row.task.title,
+            meta = taskMetaLine(
+                status = row.statusName,
+                dueDate = row.task.dueDate,
+                priority = row.task.priority,
+                hasNote = row.task.description != null,
+                visible = visible,
+            ),
+            completed = row.task.completedAt != null,
+            onOpen = { onOpen(row.task.id) },
+            onToggle = { onToggle(row.task) },
+        )
+    }
+}
+
+/** What a group is called, in the words the rest of the app uses for it. */
+@Composable
+private fun groupLabel(key: TaskGroupKey, statusNames: Map<String, String>): String = when (key) {
+    TaskGroupKey.All -> stringResource(R.string.project_tasks)
+    is TaskGroupKey.Status -> statusNames[key.id].orEmpty()
+    is TaskGroupKey.PriorityGroup -> priorityLabel(key.priority)
+    is TaskGroupKey.Due -> stringResource(
+        when (key.bucket) {
+            DueBucket.OVERDUE -> R.string.view_filter_due_overdue
+            DueBucket.TODAY -> R.string.home_today
+            DueBucket.NEXT_SEVEN_DAYS -> R.string.view_filter_due_next_seven
+            DueBucket.LATER -> R.string.due_later
+            DueBucket.NO_DATE -> R.string.view_filter_due_none
+        },
+    )
 }
 
 /**

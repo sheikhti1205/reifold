@@ -15,7 +15,12 @@ import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.data.view.GroupBy
 import dev.reifold.app.data.view.TaskFilter
+import dev.reifold.app.data.view.TaskGroupKey
+import dev.reifold.app.data.view.TaskOrdering
+import dev.reifold.app.data.view.TaskProperty
+import dev.reifold.app.data.view.TaskSort
 import dev.reifold.app.data.view.ViewConfig
 import dev.reifold.app.data.view.ViewConfigCodec
 import java.time.LocalDate
@@ -54,6 +59,12 @@ class ProjectViewModel(
         val rows: List<TaskRow>,
     )
 
+    /** A section of the grouped list: what it is, and the rows inside it. */
+    data class TaskGroup(
+        val key: TaskGroupKey,
+        val rows: List<TaskRow>,
+    )
+
     data class UiState(
         val loading: Boolean = true,
         val name: String = "",
@@ -62,13 +73,17 @@ class ProjectViewModel(
         val tasks: List<TaskRow> = emptyList(),
         val totalTasks: Int = 0,
         val columns: List<BoardColumn> = emptyList(),
+        val groups: List<TaskGroup> = emptyList(),
         val archived: List<TaskRow> = emptyList(),
         val filter: TaskFilter = TaskFilter(),
+        val sort: TaskSort = TaskSort.DEFAULT,
+        val groupBy: GroupBy = GroupBy.NONE,
+        val visible: Set<TaskProperty> = ViewConfig.DEFAULT_VISIBLE,
         val statusOptions: List<StatusOption> = emptyList(),
         val canAddTask: Boolean = false,
     )
 
-    enum class Message { CreateFailed, UpdateFailed, ViewFailed, FilterFailed }
+    enum class Message { CreateFailed, UpdateFailed, ViewFailed, FilterFailed, PresentationFailed }
 
     private val messages = MutableStateFlow<Message?>(null)
     private val statuses: StateFlow<List<ProjectStatusEntity>> = projectRepository
@@ -108,26 +123,37 @@ class ProjectViewModel(
             TaskRow(task = task, statusName = names[task.statusId].orEmpty())
         }
         val rows = allRows.filter { filter.matches(it.task, today) }
-        val byStatus = rows.groupBy { it.task.statusId }
+        val ordered = TaskOrdering.sort(rows, config.sort) { it.task }
+        val byStatus = ordered.groupBy { it.task.statusId }
         val visibleStatuses = if (filter.statusIds.isEmpty()) {
             statusList
         } else {
             statusList.filter { it.id in filter.statusIds }
         }
+        val groups = TaskOrdering.group(
+            items = ordered,
+            groupBy = config.group,
+            statusOrder = statusList.map { it.id },
+            today = today,
+        ) { it.task }
         UiState(
             loading = false,
             name = project?.name.orEmpty(),
             viewName = view?.name.orEmpty(),
             layout = view?.layoutType ?: config.layout,
-            tasks = rows,
+            tasks = ordered,
             totalTasks = allRows.size,
             columns = visibleStatuses.map { status ->
                 BoardColumn(name = status.name, rows = byStatus[status.id].orEmpty())
             },
+            groups = groups.map { (key, groupRows) -> TaskGroup(key = key, rows = groupRows) },
             archived = archivedTasks.map { task ->
                 TaskRow(task = task, statusName = names[task.statusId].orEmpty())
             },
             filter = filter,
+            sort = config.sort,
+            groupBy = config.group,
+            visible = config.visible,
             statusOptions = statusList.map { StatusOption(id = it.id, name = it.name) },
             canAddTask = statusList.isNotEmpty(),
         )
@@ -198,6 +224,28 @@ class ProjectViewModel(
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.FilterFailed
+            }
+        }
+    }
+
+    /**
+     * Sort, grouping and visible properties are saved together, because they are
+     * chosen together in one sheet and a half-saved view would redraw twice.
+     */
+    fun setPresentation(sort: TaskSort, group: GroupBy, visible: Set<TaskProperty>) {
+        viewModelScope.launch {
+            try {
+                val view = savedViewRepository.ensureView(projectId)
+                savedViewRepository.setPresentation(
+                    viewId = view.id,
+                    sort = sort,
+                    group = group,
+                    visible = visible,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.PresentationFailed
             }
         }
     }

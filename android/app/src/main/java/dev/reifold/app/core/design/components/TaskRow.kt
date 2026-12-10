@@ -20,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import dev.reifold.app.R
 import dev.reifold.app.core.design.formatDate
 import dev.reifold.app.core.design.theme.Spacing
+import dev.reifold.app.core.model.Priority
+import dev.reifold.app.data.view.TaskProperty
 import java.time.LocalDate
 
 /**
@@ -33,6 +35,35 @@ fun taskMeta(context: String, dueDate: LocalDate?): String =
     } else {
         stringResource(R.string.task_meta_due, context, formatDate(dueDate))
     }
+
+/**
+ * The same line, built from the facts a view chose to show. Parts are separated
+ * by a middle dot, which stays readable when the person turns several on, and an
+ * empty result hides the line entirely.
+ */
+@Composable
+fun taskMetaLine(
+    status: String,
+    dueDate: LocalDate?,
+    priority: Priority,
+    hasNote: Boolean,
+    visible: Set<TaskProperty>,
+): String {
+    val parts = mutableListOf<String>()
+    if (TaskProperty.STATUS in visible && status.isNotEmpty()) {
+        parts += status
+    }
+    if (TaskProperty.DUE_DATE in visible && dueDate != null) {
+        parts += stringResource(R.string.task_due_value, formatDate(dueDate))
+    }
+    if (TaskProperty.PRIORITY in visible && priority != Priority.NONE) {
+        parts += priorityLabel(priority)
+    }
+    if (TaskProperty.NOTE in visible && hasNote) {
+        parts += stringResource(R.string.task_meta_note)
+    }
+    return parts.joinToString(" · ")
+}
 
 /**
  * One task line: what it is, where it belongs and whether it is done. The row
