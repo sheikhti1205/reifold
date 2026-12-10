@@ -2,6 +2,7 @@ package dev.reifold.app.data.repository
 
 import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.DefaultStatus
+import dev.reifold.app.core.model.ProjectColour
 import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
@@ -75,7 +76,41 @@ class ProjectRepository(
     }
 
     suspend fun renameProject(project: ProjectEntity, name: String) {
+        updateProject(
+            project = project,
+            name = name,
+            description = project.description,
+            colour = ProjectColour.fromStoredName(project.colour),
+            isStarred = project.isStarred,
+        )
+    }
+
+    /**
+     * The project's own facts, edited in one place. A name is required and bounded,
+     * a description is trimmed and bounded, and the colour is one of the stored
+     * markers or none. Asking for the state the project already has writes nothing
+     * and records nothing.
+     */
+    suspend fun updateProject(
+        project: ProjectEntity,
+        name: String,
+        description: String?,
+        colour: ProjectColour?,
+        isStarred: Boolean,
+    ) {
         val cleanName = validateName(name)
+        val cleanDescription = description?.trim()?.takeIf { it.isNotEmpty() }
+        require(cleanDescription == null || cleanDescription.length <= MAX_DESCRIPTION_LENGTH) {
+            "A description is limited to $MAX_DESCRIPTION_LENGTH characters"
+        }
+        val updated = project.copy(
+            name = cleanName,
+            description = cleanDescription,
+            colour = colour?.name,
+            isStarred = isStarred,
+            updatedAt = clock.instant(),
+        )
+        if (updated.copy(updatedAt = project.updatedAt) == project) return
         activity.record(
             type = ActivityEventType.UPDATED,
             entityType = ActivityRecorder.ENTITY_PROJECT,
@@ -83,7 +118,7 @@ class ProjectRepository(
             workspaceId = project.workspaceId,
             subject = cleanName,
         ) {
-            projectDao.upsert(project.copy(name = cleanName, updatedAt = clock.instant()))
+            projectDao.upsert(updated)
         }
     }
 
@@ -163,5 +198,6 @@ class ProjectRepository(
 
     companion object {
         const val MAX_NAME_LENGTH = 120
+        const val MAX_DESCRIPTION_LENGTH = 500
     }
 }

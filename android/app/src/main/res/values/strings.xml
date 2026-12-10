@@ -96,6 +96,13 @@
     <string name="work_loading">Loading projects</string>
     <string name="work_new_project">New project</string>
     <string name="work_project_name">Name</string>
+    <string name="work_project_description">Description</string>
+    <string name="work_project_colour">Colour</string>
+    <string name="work_project_starred">Starred</string>
+    <string name="work_project_starred_detail">Starred projects sort above the rest.</string>
+    <string name="work_star_project">Star project</string>
+    <string name="work_unstar_project">Unstar project</string>
+    <string name="work_edit_project">Edit project</string>
     <string name="work_create">Create</string>
     <string name="work_project_actions">Actions for %1$s</string>
     <string name="work_archive_project">Archive project</string>
@@ -106,6 +113,7 @@
         <item quantity="other">%1$d tasks</item>
     </plurals>
     <string name="work_error_create">Could not create the project. Try again.</string>
+    <string name="work_error_update">Could not update the project. Try again.</string>
     <string name="work_error_archive">Could not archive the project. Try again.</string>
     <string name="work_error_restore">Could not restore the project. Try again.</string>
 
@@ -247,6 +255,7 @@
     <string name="you_restore_done">Restored. Everything from the file is now on this device.</string>
     <string name="you_restore_title">Restore this backup?</string>
     <string name="you_restore_body">Everything on this device is replaced by what the file holds. This cannot be undone unless you have another backup.</string>
+    <string name="you_restore_confirm">Replace and restore</string>
     <string name="you_backup_not_a_backup">That file is not a ReiFold backup.</string>
     <string name="you_backup_newer">That backup comes from a newer version of ReiFold, so it was not restored.</string>
     <string name="you_backup_corrupt">That backup is damaged, so nothing was restored.</string>

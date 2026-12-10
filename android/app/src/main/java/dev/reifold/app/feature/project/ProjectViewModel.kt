@@ -74,6 +74,7 @@ class ProjectViewModel(
     data class UiState(
         val loading: Boolean = true,
         val name: String = "",
+        val description: String? = null,
         val viewId: String = "",
         val viewName: String = "",
         val views: List<ViewChoice> = emptyList(),
@@ -176,6 +177,7 @@ class ProjectViewModel(
         UiState(
             loading = false,
             name = project?.name.orEmpty(),
+            description = project?.description,
             viewId = view?.id.orEmpty(),
             viewName = view?.name.orEmpty(),
             views = viewList.map { ViewChoice(id = it.id, name = it.name) },

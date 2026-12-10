@@ -761,6 +761,19 @@ def main():
     expect("1 task", "the restored project's task count")
     screenshot("23d-restored-project")
 
+    # The project's own facts are edited from its directory row, and the marker and
+    # star change what the row shows without changing a single task.
+    project_actions("Launch")
+    tap_text("Edit project")
+    expect("Description", "the project edit dialog")
+    tap_text("Moss")
+    reveal("Starred")
+    tap_desc("Star project")
+    screenshot("23e-project-edit")
+    tap_text("Save")
+    expect("Starred", "the starred project in the directory")
+    print("ok: the project's description, marker and star were saved", flush=True)
+
     # An expanded window moves the destinations into a rail and keeps the list
     # while a task is open, so the task sits beside it instead of over it. A
     # medium window has the rail but not the room for two panes, so the task

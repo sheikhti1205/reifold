@@ -140,11 +140,14 @@ fun ProjectScreen(
             supporting = if (state.loading) {
                 null
             } else {
-                pluralStringResource(
-                    R.plurals.project_task_count,
-                    state.totalTasks,
-                    state.totalTasks,
-                )
+                listOfNotNull(
+                    state.description?.takeIf { it.isNotBlank() },
+                    pluralStringResource(
+                        R.plurals.project_task_count,
+                        state.totalTasks,
+                        state.totalTasks,
+                    ),
+                ).joinToString("\n")
             },
             onBack = onBack,
             action = headerAction,

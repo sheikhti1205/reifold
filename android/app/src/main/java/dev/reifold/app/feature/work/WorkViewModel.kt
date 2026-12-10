@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.reifold.app.ReiFoldApplication
+import dev.reifold.app.core.model.ProjectColour
+import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.model.ProjectSummary
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
@@ -39,7 +41,7 @@ class WorkViewModel(
     )
 
     /** Failures that need a message. The wording belongs to the screen. */
-    enum class Message { CreateFailed, ArchiveFailed, RestoreFailed }
+    enum class Message { CreateFailed, UpdateFailed, ArchiveFailed, RestoreFailed }
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -74,6 +76,24 @@ class WorkViewModel(
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.CreateFailed
+            }
+        }
+    }
+
+    fun update(
+        project: ProjectEntity,
+        name: String,
+        description: String?,
+        colour: ProjectColour?,
+        isStarred: Boolean,
+    ) {
+        viewModelScope.launch {
+            try {
+                projectRepository.updateProject(project, name, description, colour, isStarred)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.UpdateFailed
             }
         }
     }

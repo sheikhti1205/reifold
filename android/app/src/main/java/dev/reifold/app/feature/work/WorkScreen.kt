@@ -1,5 +1,6 @@
 package dev.reifold.app.feature.work
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -42,6 +44,8 @@ import dev.reifold.app.core.design.components.NameDialog
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.theme.Spacing
+import dev.reifold.app.core.design.theme.projectMarker
+import dev.reifold.app.core.model.ProjectColour
 import dev.reifold.app.data.model.ProjectSummary
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.feature.project.ProjectNavigator
@@ -55,6 +59,10 @@ fun WorkScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = (state.projects + state.archived)
+        .map { it.project }
+        .firstOrNull { it.id == editingId }
 
     ProjectNavigator(modifier = modifier) { openProject ->
         ScreenColumn(
@@ -92,6 +100,7 @@ fun WorkScreen(
                         projects = state.projects,
                         actionLabel = R.string.work_archive_project,
                         onOpen = { project -> openProject(project.project.id, project.project.name) },
+                        onEdit = { editingId = it.project.id },
                         onAction = { viewModel.archive(it.project.id) },
                     )
                 }
@@ -106,6 +115,7 @@ fun WorkScreen(
                     else -> ProjectList(
                         projects = state.archived,
                         actionLabel = R.string.work_restore_project,
+                        onEdit = { editingId = it.project.id },
                         onAction = { viewModel.restore(it.project.id) },
                     )
                 }
@@ -126,11 +136,23 @@ fun WorkScreen(
             },
         )
     }
+
+    if (editing != null) {
+        ProjectEditDialog(
+            project = editing,
+            onDismiss = { editingId = null },
+            onSave = { name, description, colour, starred ->
+                editingId = null
+                viewModel.update(editing, name, description, colour, starred)
+            },
+        )
+    }
 }
 
 private val WorkViewModel.Message.textRes: Int
     get() = when (this) {
         WorkViewModel.Message.CreateFailed -> R.string.work_error_create
+        WorkViewModel.Message.UpdateFailed -> R.string.work_error_update
         WorkViewModel.Message.ArchiveFailed -> R.string.work_error_archive
         WorkViewModel.Message.RestoreFailed -> R.string.work_error_restore
     }
@@ -140,6 +162,7 @@ private fun ProjectList(
     projects: List<ProjectSummary>,
     actionLabel: Int,
     onOpen: ((ProjectSummary) -> Unit)? = null,
+    onEdit: ((ProjectSummary) -> Unit)? = null,
     onAction: (ProjectSummary) -> Unit,
 ) {
     projects.forEachIndexed { index, project ->
@@ -150,6 +173,7 @@ private fun ProjectList(
             project = project,
             actionLabel = actionLabel,
             onOpen = onOpen?.let { open -> { open(project) } },
+            onEdit = onEdit?.let { edit -> { edit(project) } },
             onAction = { onAction(project) },
         )
     }
@@ -160,9 +184,11 @@ private fun ProjectRow(
     project: ProjectSummary,
     actionLabel: Int,
     onOpen: (() -> Unit)?,
+    onEdit: (() -> Unit)?,
     onAction: () -> Unit,
 ) {
     var menuOpen by remember(project.project.id) { mutableStateOf(false) }
+    val colour = ProjectColour.fromStoredName(project.project.colour)
 
     Row(
         modifier = Modifier
@@ -172,6 +198,14 @@ private fun ProjectRow(
             .padding(start = Spacing.lg, end = Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (colour != null) {
+            Box(
+                modifier = Modifier
+                    .padding(end = Spacing.sm)
+                    .size(10.dp)
+                    .background(projectMarker(colour), CircleShape),
+            )
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -185,11 +219,23 @@ private fun ProjectRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                text = taskCount(project.activeTaskCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                if (project.project.isStarred) {
+                    Text(
+                        text = stringResource(R.string.work_project_starred),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Text(
+                    text = taskCount(project.activeTaskCount),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Box {
             IconButton(onClick = { menuOpen = true }) {
@@ -202,6 +248,15 @@ private fun ProjectRow(
                 )
             }
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                if (onEdit != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.work_edit_project)) },
+                        onClick = {
+                            menuOpen = false
+                            onEdit()
+                        },
+                    )
+                }
                 DropdownMenuItem(
                     text = { Text(stringResource(actionLabel)) },
                     onClick = {

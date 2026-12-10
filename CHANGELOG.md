@@ -162,3 +162,6 @@ the browser prototype.
   supporting pane, a medium window and the About section, and archives each. It
   closes capture with Cancel instead of back, so a hidden keyboard cannot swallow
   the dismissal, and it leaves a screenshot when a text it needs is missing.
+- A project's name, description, marker colour and star are edited from its row.
+  A starred project sorts above the rest and its row says so, and the project's
+  screen shows its description under the title.

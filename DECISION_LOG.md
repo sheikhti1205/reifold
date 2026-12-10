@@ -502,3 +502,16 @@ rail stays and the task opens over the list, which is the same shape a phone use
 The breakpoint reads the window width, not the width left after the rail, so the
 rail cannot eat into the list's minimum. The list stays composed while the pane is
 open, so its scroll position and its own state survive opening and closing a task.
+## 2026-12-11: A project has a description, a marker and a star
+
+The project record carried a description, a marker colour and a star from the first
+schema, but the app only ever wrote the name, so those facts could be stored and
+backed up yet never set. The directory row now opens one edit dialog for the name,
+the description, one of the four markers and the star. A starred project sorts above
+the rest and its row says so; the project screen shows the description under its
+title. The name is required, the description is trimmed and bounded, and saving the
+state a project already has writes nothing.
+
+Folders remain unimplemented. They need their own record, a store version with a
+migration, a backup format version and the same tests as every other table, which is
+too much to land safely at the end of this session. No control is shown for them.
