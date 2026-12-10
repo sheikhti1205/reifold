@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.CreationExtras
@@ -104,7 +105,7 @@ private fun TaskDetailHost(
     // read, and opening the task takes the app down. Everything else comes from
     // the owner above, so saved state and arguments still resolve.
     val application = LocalContext.current.applicationContext as Application
-    val parentExtras = LocalViewModelStoreOwner.current
+    val parentExtras = (LocalViewModelStoreOwner.current as? HasDefaultViewModelProviderFactory)
         ?.defaultViewModelCreationExtras
         ?: CreationExtras.Empty
     val owner = remember(taskId) {
@@ -127,6 +128,6 @@ private fun TaskDetailHost(
 /** Holds the view models of the one task on screen, and nothing after it closes. */
 private class TaskStoreOwner(
     override val defaultViewModelCreationExtras: CreationExtras,
-) : ViewModelStoreOwner {
+) : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {
     override val viewModelStore = ViewModelStore()
 }

@@ -23,16 +23,24 @@ interface ProjectDao {
     fun observeArchived(): Flow<List<ProjectEntity>>
 
     @Query(
-        "SELECT p.*, (SELECT COUNT(*) FROM tasks t " +
-            "WHERE t.projectId = p.id AND t.archivedAt IS NULL) AS activeTaskCount " +
+        "SELECT p.*, " +
+            "(SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id " +
+            "AND t.archivedAt IS NULL AND t.deletedAt IS NULL) AS activeTaskCount, " +
+            "(SELECT COUNT(*) FROM tasks t JOIN project_statuses s ON s.id = t.statusId " +
+            "WHERE t.projectId = p.id AND t.archivedAt IS NULL AND t.deletedAt IS NULL " +
+            "AND s.category = 'DONE') AS doneTaskCount " +
             "FROM projects p WHERE p.archivedAt IS NULL " +
             "ORDER BY p.isStarred DESC, p.sortKey, p.name",
     )
     fun observeActiveSummaries(): Flow<List<ProjectSummary>>
 
     @Query(
-        "SELECT p.*, (SELECT COUNT(*) FROM tasks t " +
-            "WHERE t.projectId = p.id AND t.archivedAt IS NULL) AS activeTaskCount " +
+        "SELECT p.*, " +
+            "(SELECT COUNT(*) FROM tasks t WHERE t.projectId = p.id " +
+            "AND t.archivedAt IS NULL AND t.deletedAt IS NULL) AS activeTaskCount, " +
+            "(SELECT COUNT(*) FROM tasks t JOIN project_statuses s ON s.id = t.statusId " +
+            "WHERE t.projectId = p.id AND t.archivedAt IS NULL AND t.deletedAt IS NULL " +
+            "AND s.category = 'DONE') AS doneTaskCount " +
             "FROM projects p WHERE p.archivedAt IS NOT NULL ORDER BY p.archivedAt DESC",
     )
     fun observeArchivedSummaries(): Flow<List<ProjectSummary>>
@@ -60,6 +68,9 @@ interface ProjectDao {
 
     @Query("SELECT * FROM project_statuses WHERE projectId = :projectId ORDER BY sortOrder, name")
     fun observeStatuses(projectId: String): Flow<List<ProjectStatusEntity>>
+
+    @Query("SELECT * FROM project_statuses WHERE projectId = :projectId ORDER BY sortOrder, name")
+    suspend fun statuses(projectId: String): List<ProjectStatusEntity>
 
     @Query("SELECT * FROM project_statuses WHERE id = :id")
     suspend fun findStatus(id: String): ProjectStatusEntity?

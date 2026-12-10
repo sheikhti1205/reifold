@@ -1,0 +1,144 @@
+package dev.reifold.app.data
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.reifold.app.core.model.DefaultStatus
+import dev.reifold.app.core.model.ProjectColour
+import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.data.local.ReiFoldDatabase
+import dev.reifold.app.data.local.RoomTransactor
+import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.repository.ActivityRecorder
+import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.WorkspaceRepository
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * A project shapes the columns its work moves through. Each status keeps its place,
+ * its label and its category, and only a status with no tasks can be removed.
+ */
+@RunWith(AndroidJUnit4::class)
+class ProjectStatusTest {
+
+    private lateinit var database: ReiFoldDatabase
+    private lateinit var projectRepository: ProjectRepository
+    private lateinit var workspaceId: String
+
+    private val clock = Clock.fixed(Instant.parse("2026-12-11T02:00:00Z"), ZoneOffset.UTC)
+
+    @Before
+    fun setUp() = runBlocking {
+        database = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext<Context>(),
+            ReiFoldDatabase::class.java,
+        ).build()
+
+        val workspaceRepository = WorkspaceRepository(
+            workspaceDao = database.workspaceDao(),
+            personalWorkspaceName = "Personal",
+            clock = clock,
+        )
+        projectRepository = ProjectRepository(
+            projectDao = database.projectDao(),
+            taskDao = database.taskDao(),
+            activity = ActivityRecorder(
+                activityDao = database.activityDao(),
+                transactor = RoomTransactor(database),
+                clock = clock,
+            ),
+            defaultStatuses = listOf(
+                DefaultStatus("Backlog", StatusCategory.NOT_STARTED),
+                DefaultStatus("Doing", StatusCategory.ACTIVE),
+                DefaultStatus("Done", StatusCategory.DONE),
+            ),
+            clock = clock,
+        )
+        workspaceId = workspaceRepository.ensurePersonalWorkspace().id
+    }
+
+    @After
+    fun tearDown() {
+        database.close()
+    }
+
+    @Test
+    fun aStatusKeepsItsCategoryWhenItIsRenamed() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val done = projectRepository.observeStatuses(project.id).first()
+            .last { it.category == StatusCategory.DONE }
+
+        projectRepository.updateStatus(done.id, "  Shipped  ", ProjectColour.MOSS)
+
+        val stored = projectRepository.observeStatuses(project.id).first()
+            .single { it.id == done.id }
+        assertEquals("Shipped", stored.name)
+        assertEquals("MOSS", stored.colour)
+        assertEquals(StatusCategory.DONE, stored.category)
+    }
+
+    @Test
+    fun movingAStatusRewritesTheOrderWithoutGaps() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val doing = projectRepository.observeStatuses(project.id).first()
+            .single { it.name == "Doing" }
+
+        projectRepository.moveStatus(doing.id, up = true)
+
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        assertEquals(listOf("Doing", "Backlog", "Done"), statuses.map { it.name })
+        assertEquals(listOf(0, 1, 2), statuses.map { it.sortOrder })
+    }
+
+    @Test
+    fun aStatusHoldingTasksIsRefusedAndTheLastOneCannotGo() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val backlog = projectRepository.observeStatuses(project.id).first().first()
+        database.taskDao().upsert(
+            TaskEntity(
+                id = "task-1",
+                workspaceId = workspaceId,
+                projectId = project.id,
+                statusId = backlog.id,
+                title = "Write the brief",
+                sortKey = 1.0,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant(),
+            ),
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { projectRepository.deleteStatus(backlog.id) }
+        }
+
+        val empty = projectRepository.observeStatuses(project.id).first()
+            .single { it.name == "Doing" }
+        projectRepository.deleteStatus(empty.id)
+        assertEquals(2, projectRepository.observeStatuses(project.id).first().size)
+    }
+
+    @Test
+    fun aNewStatusLandsLastWithNoMarker() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+
+        projectRepository.addStatus(project.id, "  Waiting  ", StatusCategory.ACTIVE)
+
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        assertEquals("Waiting", statuses.last().name)
+        assertEquals(StatusCategory.ACTIVE, statuses.last().category)
+        assertNull(statuses.last().colour)
+        assertEquals(statuses.lastIndex, statuses.last().sortOrder)
+    }
+}

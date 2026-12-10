@@ -167,3 +167,9 @@ the browser prototype.
   screen shows its description under the title.
 - A backup keeps a task in the trash as trashed. The format now writes the
   deletion time and is version 3; older files still open.
+- A project row shows how much of its work is finished, counted from the category
+  of the status each task sits in, so renaming a column does not move the number.
+- Each project's statuses are added, renamed, recoloured, reordered and deleted
+  from its row. A status holding tasks cannot be deleted, and the last one stays.
+- Opening a task no longer closes the app. The task's own view model store is
+  given the application it reads, so the task screen opens on every window size.

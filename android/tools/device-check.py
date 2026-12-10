@@ -741,6 +741,11 @@ def main():
     tap_navigation("Work")
     leave_project()
     expect("1 task", "the project's task count")
+    tree = dump_settled()
+    if not any("of 1 done" in (node.get("content-desc") or "") for node in tree.iter("node")):
+        capture_failure("the project progress")
+        raise SystemExit("the project did not report how far it has got")
+    print("ok: the project reports its progress", flush=True)
     screenshot("20-work-task-count")
 
     project_actions("Launch")
@@ -799,6 +804,23 @@ def main():
     tap_text("Save")
     expect("Starred", "the starred project in the directory")
     print("ok: the project's description, marker and star were saved", flush=True)
+
+    # Each project keeps its own columns in its own order, and a status keeps the
+    # category that decides completion when its label changes.
+    project_actions("Launch")
+    tap_text("Statuses")
+    expect("Each project works its tasks through its own columns", "the project's statuses")
+    screenshot("23f-status-list")
+    enter_name("Add status", "Add", "Waiting")
+    expect("Waiting", "the added status")
+    tap_text("Waiting")
+    expect("Active", "the category of an existing status")
+    screenshot("23g-status-edit")
+    tap_text("Cancel")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    expect("Launch", "the project directory after the statuses dialog")
+    print("ok: the project's statuses were added and read", flush=True)
 
     # An expanded window moves the destinations into a rail and keeps the list
     # while a task is open, so the task sits beside it instead of over it. A

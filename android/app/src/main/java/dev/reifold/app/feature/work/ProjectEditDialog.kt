@@ -1,19 +1,13 @@
 package dev.reifold.app.feature.work
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -32,7 +26,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.reifold.app.R
 import dev.reifold.app.core.design.theme.Spacing
-import dev.reifold.app.core.design.theme.projectMarker
 import dev.reifold.app.core.model.ProjectColour
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.repository.ProjectRepository
@@ -174,38 +167,4 @@ fun ProjectEditDialog(
             }
         },
     )
-}
-
-@Composable
-private fun ColourChoice(
-    selected: Boolean,
-    label: String,
-    marker: ProjectColour?,
-    onSelect: () -> Unit,
-) {
-    FilterChip(
-        selected = selected,
-        onClick = onSelect,
-        label = { Text(label) },
-        leadingIcon = if (marker == null) {
-            null
-        } else {
-            {
-                Box(
-                    modifier = Modifier
-                        .padding(end = Spacing.xs)
-                        .size(10.dp)
-                        .background(projectMarker(marker), CircleShape),
-                )
-            }
-        },
-    )
-}
-
-/** Only for the four markers, so the name and the chip label stay in step. */
-private fun ProjectColour.labelRes(): Int = when (this) {
-    ProjectColour.SLATE -> R.string.accent_slate
-    ProjectColour.INDIGO -> R.string.accent_indigo
-    ProjectColour.MOSS -> R.string.accent_moss
-    ProjectColour.CLAY -> R.string.accent_clay
 }

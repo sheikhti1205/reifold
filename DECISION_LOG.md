@@ -525,3 +525,30 @@ opens, with no trashed tasks, because there were none in those formats.
 
 The device test covers a trashed task surviving the round trip, and the data test
 covers the old version being accepted.
+
+## 2026-12-11: The task pane's store starts from the owner above
+
+The task screen was given a store of its own so a closed task takes its view model
+with it, but the owner was built from nothing: no creation extras, so no application.
+The task factory reads the application from those extras, so the cast at the top of
+the factory found null and the app crashed the moment a task opened. The emulator
+found it as an intermittent failure, because the walkthrough only sometimes got that
+far before a later step failed.
+
+The store now starts from the extras of the owner above it and adds the application.
+The view model still belongs to one open task, and every other key the factory might
+read still resolves.
+
+## 2026-12-11: Progress and statuses belong to the project
+
+A project's share of finished work is counted from its task records and from the
+category of the status each task sits in, never from a status name, so renaming a
+column does not move the number. The directory row draws a thin progress bar under
+the count and states the same figures in its description, so the information is not
+carried by colour alone. Archived and trashed tasks are left out of both numbers, so
+the count and the bar always agree with what the project shows.
+
+Each project's columns are now editable from its row: add, rename, recolour, reorder
+and delete. A status keeps its category when it is renamed, because the category is
+what completion means. Deleting is refused while the status holds tasks, and the last
+status cannot be deleted, because a project without a column cannot take work.

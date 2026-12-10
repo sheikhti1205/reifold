@@ -8,12 +8,15 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.reifold.app.ReiFoldApplication
 import dev.reifold.app.core.model.ProjectColour
+import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.entity.ProjectEntity
+import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.model.ProjectSummary
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +44,14 @@ class WorkViewModel(
     )
 
     /** Failures that need a message. The wording belongs to the screen. */
-    enum class Message { CreateFailed, UpdateFailed, ArchiveFailed, RestoreFailed }
+    enum class Message {
+        CreateFailed,
+        UpdateFailed,
+        ArchiveFailed,
+        RestoreFailed,
+        StatusFailed,
+        StatusDeleteFailed,
+    }
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -118,6 +128,47 @@ class WorkViewModel(
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.RestoreFailed
+            }
+        }
+    }
+
+    /** The statuses of one project, in the order its board draws them. */
+    fun statuses(projectId: String): Flow<List<ProjectStatusEntity>> =
+        projectRepository.observeStatuses(projectId)
+
+    fun updateStatus(statusId: String, name: String, colour: ProjectColour?) = statusChange {
+        projectRepository.updateStatus(statusId, name, colour)
+    }
+
+    fun moveStatus(statusId: String, up: Boolean) = statusChange {
+        projectRepository.moveStatus(statusId, up)
+    }
+
+    fun addStatus(projectId: String, name: String, category: StatusCategory, colour: ProjectColour?) =
+        statusChange {
+            projectRepository.addStatus(projectId, name, category, colour)
+        }
+
+    fun deleteStatus(statusId: String) {
+        viewModelScope.launch {
+            try {
+                projectRepository.deleteStatus(statusId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.StatusDeleteFailed
+            }
+        }
+    }
+
+    private fun statusChange(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.StatusFailed
             }
         }
     }

@@ -161,6 +161,49 @@ class ReiFoldDataTest {
     }
 
     @Test
+    fun progressComesFromTheStatusCategoryAndTheTaskRecords() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val open = statuses.first()
+        val done = statuses.last { it.category == StatusCategory.DONE }
+        val first = taskRepository.createTask(project.id, open.id, "One")
+        taskRepository.createTask(project.id, open.id, "Two")
+
+        val before = projectRepository.observeActiveSummaries().first().single()
+        assertEquals(2, before.activeTaskCount)
+        assertEquals(0, before.doneTaskCount)
+
+        taskRepository.completeTask(first.id, done.id)
+
+        val after = projectRepository.observeActiveSummaries().first().single()
+        assertEquals(2, after.activeTaskCount)
+        assertEquals(1, after.doneTaskCount)
+    }
+
+    @Test
+    fun aProjectCountsOnlyWorkThatIsNotInTheTrash() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val status = projectRepository.observeStatuses(project.id).first().first()
+        val task = taskRepository.createTask(project.id, status.id, "Write the brief")
+
+        assertEquals(
+            1,
+            projectRepository.observeActiveSummaries().first().single().activeTaskCount,
+        )
+
+        taskRepository.deleteTask(task.id)
+
+        assertEquals(
+            0,
+            projectRepository.observeActiveSummaries().first().single().activeTaskCount,
+        )
+        assertEquals(
+            listOf("Write the brief"),
+            taskRepository.observeDeletedTasks(project.id).first().map { it.title },
+        )
+    }
+
+    @Test
     fun aStatusHoldingTasksCannotBeDeleted() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val status = projectRepository.observeStatuses(project.id).first().first()

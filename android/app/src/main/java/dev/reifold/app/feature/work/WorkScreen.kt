@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,6 +18,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,6 +64,7 @@ fun WorkScreen(
     val message by viewModel.message.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var statusesOf by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = (state.projects + state.archived)
         .map { it.project }
         .firstOrNull { it.id == editingId }
@@ -101,6 +106,7 @@ fun WorkScreen(
                         actionLabel = R.string.work_archive_project,
                         onOpen = { project -> openProject(project.project.id, project.project.name) },
                         onEdit = { editingId = it.project.id },
+                        onStatuses = { statusesOf = it.project.id },
                         onAction = { viewModel.archive(it.project.id) },
                     )
                 }
@@ -147,6 +153,51 @@ fun WorkScreen(
             },
         )
     }
+
+    val statusProjectId = statusesOf
+    if (statusProjectId != null) {
+        val project = (state.projects + state.archived)
+            .map { it.project }
+            .firstOrNull { it.id == statusProjectId }
+        val statuses by remember(statusProjectId) { viewModel.statuses(statusProjectId) }
+            .collectAsStateWithLifecycle(initialValue = emptyList())
+        var editingStatusId by rememberSaveable(statusProjectId) { mutableStateOf<String?>(null) }
+        var addingStatus by rememberSaveable(statusProjectId) { mutableStateOf(false) }
+
+        if (project != null) {
+            StatusesDialog(
+                statuses = statuses,
+                onDismiss = { statusesOf = null },
+                onEdit = { editingStatusId = it.id },
+                onMove = { status, up -> viewModel.moveStatus(status.id, up) },
+                onAdd = { addingStatus = true },
+            )
+        }
+
+        val editingStatus = statuses.firstOrNull { it.id == editingStatusId }
+        if (editingStatus != null) {
+            StatusEditDialog(
+                status = editingStatus,
+                onDismiss = { editingStatusId = null },
+                onSave = { name, colour, _ ->
+                    editingStatusId = null
+                    viewModel.updateStatus(editingStatus.id, name, colour)
+                },
+                onDelete = { viewModel.deleteStatus(editingStatus.id) },
+            )
+        }
+
+        if (addingStatus && project != null) {
+            StatusEditDialog(
+                status = null,
+                onDismiss = { addingStatus = false },
+                onSave = { name, colour, category ->
+                    addingStatus = false
+                    viewModel.addStatus(project.id, name, category, colour)
+                },
+            )
+        }
+    }
 }
 
 private val WorkViewModel.Message.textRes: Int
@@ -155,6 +206,8 @@ private val WorkViewModel.Message.textRes: Int
         WorkViewModel.Message.UpdateFailed -> R.string.work_error_update
         WorkViewModel.Message.ArchiveFailed -> R.string.work_error_archive
         WorkViewModel.Message.RestoreFailed -> R.string.work_error_restore
+        WorkViewModel.Message.StatusFailed -> R.string.status_error_update
+        WorkViewModel.Message.StatusDeleteFailed -> R.string.status_error_delete
     }
 
 @Composable
@@ -163,6 +216,7 @@ private fun ProjectList(
     actionLabel: Int,
     onOpen: ((ProjectSummary) -> Unit)? = null,
     onEdit: ((ProjectSummary) -> Unit)? = null,
+    onStatuses: ((ProjectSummary) -> Unit)? = null,
     onAction: (ProjectSummary) -> Unit,
 ) {
     projects.forEachIndexed { index, project ->
@@ -174,6 +228,7 @@ private fun ProjectList(
             actionLabel = actionLabel,
             onOpen = onOpen?.let { open -> { open(project) } },
             onEdit = onEdit?.let { edit -> { edit(project) } },
+            onStatuses = onStatuses?.let { statuses -> { statuses(project) } },
             onAction = { onAction(project) },
         )
     }
@@ -185,6 +240,7 @@ private fun ProjectRow(
     actionLabel: Int,
     onOpen: (() -> Unit)?,
     onEdit: (() -> Unit)?,
+    onStatuses: (() -> Unit)?,
     onAction: () -> Unit,
 ) {
     var menuOpen by remember(project.project.id) { mutableStateOf(false) }
@@ -236,6 +292,24 @@ private fun ProjectRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            if (project.activeTaskCount > 0) {
+                // Progress comes from the status category, so it survives a rename
+                // of the column and never disagrees with the count beside it.
+                val done = project.doneTaskCount
+                val progressText = stringResource(
+                    R.string.work_project_progress,
+                    done,
+                    project.activeTaskCount,
+                )
+                LinearProgressIndicator(
+                    progress = { done.toFloat() / project.activeTaskCount },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .semantics { contentDescription = progressText },
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                )
+            }
         }
         Box {
             IconButton(onClick = { menuOpen = true }) {
@@ -254,6 +328,15 @@ private fun ProjectRow(
                         onClick = {
                             menuOpen = false
                             onEdit()
+                        },
+                    )
+                }
+                if (onStatuses != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.status_manager)) },
+                        onClick = {
+                            menuOpen = false
+                            onStatuses()
                         },
                     )
                 }

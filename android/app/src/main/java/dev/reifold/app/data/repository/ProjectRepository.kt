@@ -162,17 +162,31 @@ class ProjectRepository(
     }
 
     /**
-     * A status that still holds tasks is refused. Moving those tasks is the user's
-     * decision, never a silent cascade.
+     * A status that still holds tasks is refused, and so is the last one. Moving the
+     * tasks is the user's decision, and a project without a status cannot take work.
      */
     suspend fun deleteStatus(statusId: String) {
+        val status = requireStatus(statusId)
         if (taskDao.countForStatus(statusId) > 0) {
             throw IllegalStateException("Move the tasks in this status before deleting it")
+        }
+        require(projectDao.statuses(status.projectId).size > 1) {
+            "A project keeps at least one status"
         }
         projectDao.deleteStatus(statusId)
     }
 
+    /** A new status lands after the ones the project already has. */
     suspend fun addStatus(projectId: String, name: String, category: StatusCategory) {
+        addStatus(projectId, name, category, colour = null)
+    }
+
+    suspend fun addStatus(
+        projectId: String,
+        name: String,
+        category: StatusCategory,
+        colour: ProjectColour?,
+    ) {
         projectDao.upsertStatus(
             ProjectStatusEntity(
                 id = UUID.randomUUID().toString(),
@@ -180,9 +194,44 @@ class ProjectRepository(
                 name = validateName(name),
                 category = category,
                 sortOrder = projectDao.maxStatusOrder(projectId) + 1,
+                colour = colour?.name,
             ),
         )
     }
+
+    /**
+     * A status's label and marker are written together, so a rename and a colour
+     * change can never race each other and put the old label back. The category is
+     * kept, so progress never moves because of a label.
+     */
+    suspend fun updateStatus(statusId: String, name: String, colour: ProjectColour?) {
+        val status = requireStatus(statusId)
+        val cleanName = validateName(name)
+        val stored = colour?.name
+        if (cleanName == status.name && stored == status.colour) return
+        projectDao.upsertStatus(status.copy(name = cleanName, colour = stored))
+    }
+
+    /**
+     * Moves one status past its neighbour and writes the order the list now shows,
+     * so a swap never leaves two statuses claiming the same place.
+     */
+    suspend fun moveStatus(statusId: String, up: Boolean) {
+        val status = requireStatus(statusId)
+        val ordered = projectDao.statuses(status.projectId)
+        val index = ordered.indexOfFirst { it.id == statusId }
+        if (index < 0) return
+        val target = if (up) index - 1 else index + 1
+        if (target !in ordered.indices) return
+        val reordered = ordered.toMutableList().apply { add(target, removeAt(index)) }
+        val changed = reordered.mapIndexedNotNull { position, item ->
+            if (item.sortOrder == position) null else item.copy(sortOrder = position)
+        }
+        if (changed.isNotEmpty()) projectDao.upsertStatuses(changed)
+    }
+
+    private suspend fun requireStatus(statusId: String): ProjectStatusEntity =
+        projectDao.findStatus(statusId) ?: throw IllegalArgumentException("Unknown status")
 
     private suspend fun requireProject(projectId: String): ProjectEntity =
         projectDao.find(projectId) ?: throw IllegalArgumentException("Unknown project")
