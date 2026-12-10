@@ -1,0 +1,409 @@
+package dev.reifold.app.data.backup
+
+import dev.reifold.app.core.model.ActivityEventType
+import dev.reifold.app.core.model.LayoutType
+import dev.reifold.app.core.model.Priority
+import dev.reifold.app.core.model.ReminderState
+import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.core.model.WorkspaceKind
+import dev.reifold.app.data.local.entity.ActivityEventEntity
+import dev.reifold.app.data.local.entity.ChecklistItemEntity
+import dev.reifold.app.data.local.entity.ProjectEntity
+import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.local.entity.ReminderEntity
+import dev.reifold.app.data.local.entity.SavedViewEntity
+import dev.reifold.app.data.local.entity.TagEntity
+import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.local.entity.TaskTagEntity
+import dev.reifold.app.data.local.entity.WorkspaceEntity
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
+
+/**
+ * The backup file format: one JSON object, one array per stored table, every field
+ * named. It is versioned so a later app can read an earlier file, and it is
+ * written by hand rather than copied from the database so the file stays readable
+ * and a schema change has to acknowledge the format.
+ *
+ * Reading is strict about required fields and tolerant of unknown ones, so a file
+ * from a later minor version still opens while a damaged one is refused outright.
+ * Nothing is written unless the whole file validated first.
+ */
+object BackupCodec {
+
+    const val FORMAT = "reifold.backup"
+    const val VERSION = 1
+
+    fun encode(data: BackupData): String = JSONObject()
+        .put("format", FORMAT)
+        .put("version", VERSION)
+        .put("exportedAt", data.exportedAt.toString())
+        .put("workspaces", JSONArray(data.workspaces.map(::workspaceJson)))
+        .put("projects", JSONArray(data.projects.map(::projectJson)))
+        .put("statuses", JSONArray(data.statuses.map(::statusJson)))
+        .put("tasks", JSONArray(data.tasks.map(::taskJson)))
+        .put("checklistItems", JSONArray(data.checklistItems.map(::checklistJson)))
+        .put("tags", JSONArray(data.tags.map(::tagJson)))
+        .put("taskTags", JSONArray(data.taskTags.map(::taskTagJson)))
+        .put("savedViews", JSONArray(data.savedViews.map(::savedViewJson)))
+        .put("activity", JSONArray(data.activity.map(::activityJson)))
+        .put("reminders", JSONArray(data.reminders.map(::reminderJson)))
+        .toString()
+
+    fun decode(text: String): BackupDecode {
+        val json = try {
+            JSONObject(text)
+        } catch (error: JSONException) {
+            return BackupDecode.Invalid(BackupProblem.NotABackup)
+        }
+        if (json.optString("format") != FORMAT) {
+            return BackupDecode.Invalid(BackupProblem.NotABackup)
+        }
+        val version = json.optInt("version", 0)
+        if (version !in 1..VERSION) {
+            return BackupDecode.Invalid(BackupProblem.UnsupportedVersion)
+        }
+        val data = try {
+            BackupData(
+                exportedAt = Instant.parse(json.getString("exportedAt")),
+                workspaces = json.objects("workspaces").map(::workspace),
+                projects = json.objects("projects").map(::project),
+                statuses = json.objects("statuses").map(::status),
+                tasks = json.objects("tasks").map(::task),
+                checklistItems = json.objects("checklistItems").map(::checklistItem),
+                tags = json.objects("tags").map(::tag),
+                taskTags = json.objects("taskTags").map(::taskTag),
+                savedViews = json.objects("savedViews").map(::savedView),
+                activity = json.objects("activity").map(::activity),
+                reminders = json.objects("reminders").map(::reminder),
+            )
+        } catch (error: JSONException) {
+            return BackupDecode.Invalid(BackupProblem.Corrupt)
+        } catch (error: java.time.format.DateTimeParseException) {
+            return BackupDecode.Invalid(BackupProblem.Corrupt)
+        }
+        validate(data)?.let { return BackupDecode.Invalid(it) }
+        return BackupDecode.Valid(data)
+    }
+
+    /**
+     * The same rules the repositories enforce while running: every row belongs to
+     * a row above it, a status belongs to its task's own project, and no table
+     * repeats a key. A file that breaks one of them is refused rather than half
+     * applied.
+     */
+    fun validate(data: BackupData): BackupProblem? {
+        if (data.workspaces.isEmpty()) return BackupProblem.BrokenReferences
+
+        val workspaceIds = data.workspaces.map { it.id }
+        val projectIds = data.projects.map { it.id }
+        val statusById = data.statuses.associateBy { it.id }
+        val taskIds = data.tasks.map { it.id }
+        val tagIds = data.tags.map { it.id }
+
+        if (workspaceIds.duplicates() || projectIds.duplicates()) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.statuses.map { it.id }.duplicates() || taskIds.duplicates()) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.savedViews.map { it.id }.duplicates() ||
+            data.activity.map { it.id }.duplicates() ||
+            data.reminders.map { it.id }.duplicates()
+        ) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.projects.any { it.workspaceId !in workspaceIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.statuses.any { it.projectId !in projectIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.tasks.any { it.workspaceId !in workspaceIds || it.projectId !in projectIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.tasks.any { task -> statusById[task.statusId]?.projectId != task.projectId }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.tasks.any { it.previousStatusId != null && statusById[it.previousStatusId] == null }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.checklistItems.any { it.taskId !in taskIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.tags.any { it.workspaceId !in workspaceIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.taskTags.any { it.taskId !in taskIds || it.tagId !in tagIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.savedViews.any {
+                it.workspaceId !in workspaceIds ||
+                    (it.projectId != null && it.projectId !in projectIds)
+            }
+        ) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.activity.any { it.workspaceId !in workspaceIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.reminders.any { it.taskId !in taskIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        return null
+    }
+
+    private fun List<String>.duplicates(): Boolean = size != toSet().size
+
+    private fun workspaceJson(item: WorkspaceEntity) = JSONObject()
+        .put("id", item.id)
+        .put("kind", item.kind.name)
+        .put("name", item.name)
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun workspace(json: JSONObject) = WorkspaceEntity(
+        id = json.getString("id"),
+        kind = json.enumValue<WorkspaceKind>("kind"),
+        name = json.getString("name"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
+    private fun projectJson(item: ProjectEntity) = JSONObject()
+        .put("id", item.id)
+        .put("workspaceId", item.workspaceId)
+        .put("name", item.name)
+        .put("description", item.description.orNull())
+        .put("folderId", item.folderId.orNull())
+        .put("colour", item.colour.orNull())
+        .put("isStarred", item.isStarred)
+        .put("sortKey", item.sortKey)
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+        .put("archivedAt", item.archivedAt.orNull())
+
+    private fun project(json: JSONObject) = ProjectEntity(
+        id = json.getString("id"),
+        workspaceId = json.getString("workspaceId"),
+        name = json.getString("name"),
+        description = json.stringOrNull("description"),
+        folderId = json.stringOrNull("folderId"),
+        colour = json.stringOrNull("colour"),
+        isStarred = json.getBoolean("isStarred"),
+        sortKey = json.getDouble("sortKey"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+        archivedAt = json.instantOrNull("archivedAt"),
+    )
+
+    private fun statusJson(item: ProjectStatusEntity) = JSONObject()
+        .put("id", item.id)
+        .put("projectId", item.projectId)
+        .put("name", item.name)
+        .put("category", item.category.name)
+        .put("sortOrder", item.sortOrder)
+        .put("colour", item.colour.orNull())
+        .put("wipLimit", item.wipLimit.orNull())
+
+    private fun status(json: JSONObject) = ProjectStatusEntity(
+        id = json.getString("id"),
+        projectId = json.getString("projectId"),
+        name = json.getString("name"),
+        category = json.enumValue<StatusCategory>("category"),
+        sortOrder = json.getInt("sortOrder"),
+        colour = json.stringOrNull("colour"),
+        wipLimit = json.intOrNull("wipLimit"),
+    )
+
+    private fun taskJson(item: TaskEntity) = JSONObject()
+        .put("id", item.id)
+        .put("workspaceId", item.workspaceId)
+        .put("projectId", item.projectId)
+        .put("statusId", item.statusId)
+        .put("previousStatusId", item.previousStatusId.orNull())
+        .put("title", item.title)
+        .put("description", item.description.orNull())
+        .put("priority", item.priority.name)
+        .put("startDate", item.startDate.orNull())
+        .put("plannedDate", item.plannedDate.orNull())
+        .put("dueDate", item.dueDate.orNull())
+        .put("dueTime", item.dueTime.orNull())
+        .put("timeZoneId", item.timeZoneId.orNull())
+        .put("estimateMinutes", item.estimateMinutes.orNull())
+        .put("sortKey", item.sortKey)
+        .put("markerColour", item.markerColour.orNull())
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+        .put("completedAt", item.completedAt.orNull())
+        .put("archivedAt", item.archivedAt.orNull())
+
+    private fun task(json: JSONObject) = TaskEntity(
+        id = json.getString("id"),
+        workspaceId = json.getString("workspaceId"),
+        projectId = json.getString("projectId"),
+        statusId = json.getString("statusId"),
+        previousStatusId = json.stringOrNull("previousStatusId"),
+        title = json.getString("title"),
+        description = json.stringOrNull("description"),
+        priority = json.enumValue<Priority>("priority"),
+        startDate = json.dateOrNull("startDate"),
+        plannedDate = json.dateOrNull("plannedDate"),
+        dueDate = json.dateOrNull("dueDate"),
+        dueTime = json.timeOrNull("dueTime"),
+        timeZoneId = json.stringOrNull("timeZoneId"),
+        estimateMinutes = json.intOrNull("estimateMinutes"),
+        sortKey = json.getDouble("sortKey"),
+        markerColour = json.stringOrNull("markerColour"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+        completedAt = json.instantOrNull("completedAt"),
+        archivedAt = json.instantOrNull("archivedAt"),
+    )
+
+    private fun checklistJson(item: ChecklistItemEntity) = JSONObject()
+        .put("id", item.id)
+        .put("taskId", item.taskId)
+        .put("title", item.title)
+        .put("isComplete", item.isComplete)
+        .put("sortKey", item.sortKey)
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun checklistItem(json: JSONObject) = ChecklistItemEntity(
+        id = json.getString("id"),
+        taskId = json.getString("taskId"),
+        title = json.getString("title"),
+        isComplete = json.getBoolean("isComplete"),
+        sortKey = json.getDouble("sortKey"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
+    private fun tagJson(item: TagEntity) = JSONObject()
+        .put("id", item.id)
+        .put("workspaceId", item.workspaceId)
+        .put("name", item.name)
+        .put("colour", item.colour.orNull())
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun tag(json: JSONObject) = TagEntity(
+        id = json.getString("id"),
+        workspaceId = json.getString("workspaceId"),
+        name = json.getString("name"),
+        colour = json.stringOrNull("colour"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
+    private fun taskTagJson(item: TaskTagEntity) = JSONObject()
+        .put("taskId", item.taskId)
+        .put("tagId", item.tagId)
+
+    private fun taskTag(json: JSONObject) = TaskTagEntity(
+        taskId = json.getString("taskId"),
+        tagId = json.getString("tagId"),
+    )
+
+    private fun savedViewJson(item: SavedViewEntity) = JSONObject()
+        .put("id", item.id)
+        .put("workspaceId", item.workspaceId)
+        .put("projectId", item.projectId.orNull())
+        .put("ownerId", item.ownerId.orNull())
+        .put("name", item.name)
+        .put("layoutType", item.layoutType.name)
+        .put("configJson", item.configJson)
+        .put("schemaVersion", item.schemaVersion)
+        .put("isDefault", item.isDefault)
+        .put("sortOrder", item.sortOrder)
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun savedView(json: JSONObject) = SavedViewEntity(
+        id = json.getString("id"),
+        workspaceId = json.getString("workspaceId"),
+        projectId = json.stringOrNull("projectId"),
+        ownerId = json.stringOrNull("ownerId"),
+        name = json.getString("name"),
+        layoutType = json.enumValue<LayoutType>("layoutType"),
+        configJson = json.getString("configJson"),
+        schemaVersion = json.getInt("schemaVersion"),
+        isDefault = json.getBoolean("isDefault"),
+        sortOrder = json.getInt("sortOrder"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
+    private fun activityJson(item: ActivityEventEntity) = JSONObject()
+        .put("id", item.id)
+        .put("workspaceId", item.workspaceId)
+        .put("entityType", item.entityType)
+        .put("entityId", item.entityId)
+        .put("type", item.type.name)
+        .put("subject", item.subject)
+        .put("createdAt", item.createdAt.toString())
+        .put("readAt", item.readAt.orNull())
+
+    private fun activity(json: JSONObject) = ActivityEventEntity(
+        id = json.getString("id"),
+        workspaceId = json.getString("workspaceId"),
+        entityType = json.getString("entityType"),
+        entityId = json.getString("entityId"),
+        type = json.enumValue<ActivityEventType>("type"),
+        subject = json.getString("subject"),
+        createdAt = json.instant("createdAt"),
+        readAt = json.instantOrNull("readAt"),
+    )
+
+    private fun reminderJson(item: ReminderEntity) = JSONObject()
+        .put("id", item.id)
+        .put("taskId", item.taskId)
+        .put("triggerAt", item.triggerAt.toString())
+        .put("state", item.state.name)
+        .put("notificationId", item.notificationId.orNull())
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun reminder(json: JSONObject) = ReminderEntity(
+        id = json.getString("id"),
+        taskId = json.getString("taskId"),
+        triggerAt = json.instant("triggerAt"),
+        state = json.enumValue<ReminderState>("state"),
+        notificationId = json.intOrNull("notificationId"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
+    private fun Any?.orNull(): Any = this?.toString() ?: JSONObject.NULL
+
+    private fun JSONObject.objects(key: String): List<JSONObject> {
+        val array = optJSONArray(key) ?: return emptyList()
+        return (0 until array.length()).map { index -> array.getJSONObject(index) }
+    }
+
+    private fun JSONObject.stringOrNull(key: String): String? = if (isNull(key)) null else getString(key)
+
+    private fun JSONObject.instant(key: String): Instant = Instant.parse(getString(key))
+
+    private fun JSONObject.instantOrNull(key: String): Instant? =
+        if (isNull(key)) null else Instant.parse(getString(key))
+
+    private fun JSONObject.dateOrNull(key: String): LocalDate? =
+        if (isNull(key)) null else LocalDate.parse(getString(key))
+
+    private fun JSONObject.timeOrNull(key: String): LocalTime? =
+        if (isNull(key)) null else LocalTime.parse(getString(key))
+
+    private fun JSONObject.intOrNull(key: String): Int? = if (isNull(key)) null else getInt(key)
+
+    private inline fun <reified T : Enum<T>> JSONObject.enumValue(key: String): T {
+        val name = getString(key)
+        return enumValues<T>().firstOrNull { it.name == name }
+            ?: throw JSONException("Unknown $name in $key")
+    }
+}

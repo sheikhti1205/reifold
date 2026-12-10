@@ -50,6 +50,15 @@
     <string name="task_error_archive">Could not archive the task. Try again.</string>
     <string name="task_error_restore">Could not restore the task. Try again.</string>
     <string name="project_archived">Archived</string>
+    <string name="project_trash">Trash</string>
+    <string name="project_trash_deleted_on">Deleted %1$s</string>
+    <string name="project_trash_delete_forever">Delete forever</string>
+    <string name="task_delete">Delete</string>
+    <string name="task_delete_title">Move this task to the trash?</string>
+    <string name="task_delete_body">It leaves every list and waits in the project trash until you restore it or delete it forever.</string>
+    <string name="task_purge_title">Delete this task forever?</string>
+    <string name="task_purge_body">The task and its note leave this device. You cannot undo this.</string>
+    <string name="task_error_delete">Could not delete the task. Try again.</string>
     <string name="priority_none">No priority</string>
     <string name="priority_low">Low</string>
     <string name="priority_medium">Medium</string>
@@ -188,6 +197,20 @@
     <string name="accent_clay">Clay</string>
     <string name="you_about">About</string>
     <string name="you_about_body">ReiFold %1$s. Personal workspace stored on this device.</string>
+    <string name="you_data">Your data</string>
+    <string name="you_data_body">Everything ReiFold stores sits on this device. A backup is a file you choose the location of, and a restore replaces what is here with what the file holds.</string>
+    <string name="you_backup">Back up</string>
+    <string name="you_restore">Restore</string>
+    <string name="you_backup_warning">A backup file is not encrypted. Anyone who can open the file can read your tasks.</string>
+    <string name="you_backup_done">Backup saved.</string>
+    <string name="you_restore_done">Restored. Everything from the file is now on this device.</string>
+    <string name="you_restore_title">Restore this backup?</string>
+    <string name="you_restore_body">Everything on this device is replaced by what the file holds. This cannot be undone unless you have another backup.</string>
+    <string name="you_backup_not_a_backup">That file is not a ReiFold backup.</string>
+    <string name="you_backup_newer">That backup comes from a newer version of ReiFold, so it was not restored.</string>
+    <string name="you_backup_corrupt">That backup is damaged, so nothing was restored.</string>
+    <string name="you_backup_orphaned">That backup is missing rows it refers to, so nothing was restored.</string>
+    <string name="you_backup_file_failed">Could not read or write that file. Try another location.</string>
 
     <string name="status_backlog">Backlog</string>
     <string name="status_todo">To do</string>

@@ -8,6 +8,7 @@ import dev.reifold.app.data.local.ReiFoldDatabase
 import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ActivityRepository
+import dev.reifold.app.data.repository.BackupRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
@@ -59,6 +60,11 @@ class AppContainer(context: Context) {
     )
 
     val activityRepository = ActivityRepository(database.activityDao())
+
+    val backupRepository = BackupRepository(
+        backupDao = database.backupDao(),
+        transactor = RoomTransactor(database),
+    )
 
     /** Creates the personal workspace before any screen asks for its projects. */
     fun start() {

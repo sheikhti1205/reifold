@@ -49,6 +49,22 @@ the browser prototype.
   header of the task module. The filter is stored with the project's view, so
   reopening the project keeps it, and a filter that hides every task says so and
   offers Clear filter instead of looking like an empty project.
+- A view also keeps its sort, its grouping and the secondary properties its rows
+  show. Sort by manual position, deadline, priority, title or created or updated
+  time, in either direction. Group by status, priority or deadline, or not at
+  all, and choose whether a row carries its status, deadline, priority or note.
+  The view options sheet edits all three together, and the control that opens it
+  wears the accent while the view differs from the default.
+- My Tasks has a search field that narrows the open tasks by title and note as
+  you type. Quick capture opens from the Home and My Tasks headers, and sharing
+  text to ReiFold from another app starts a new task with that text as its title.
+- Deleting a task moves it to the project's Trash. It leaves Home, My Tasks, the
+  project list, the board and the project's count at once, and waits in the Trash
+  module with the day it was deleted. Restore returns it to where it was, and
+  Delete forever removes it after a second confirmation.
+- You can export a backup file from the You screen and restore one. The file is
+  not encrypted, and the screen says so. A restore checks the whole file before
+  it changes anything, and then replaces what is on the device in one step.
 - Inbox reads the changes the app recorded, newest first and grouped by day.
   Creating, completing, reopening and archiving a task, and creating,
   renaming, archiving and restoring a project, each write one line with the

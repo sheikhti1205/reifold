@@ -1,11 +1,16 @@
 package dev.reifold.app.feature.project
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +35,7 @@ import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.ConfirmDialog
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.SectionHeader
@@ -39,6 +45,7 @@ import dev.reifold.app.core.design.components.ViewOptionsButton
 import dev.reifold.app.core.design.components.ViewOptionsSheet
 import dev.reifold.app.core.design.components.priorityLabel
 import dev.reifold.app.core.design.components.taskMetaLine
+import dev.reifold.app.core.design.formatDate
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.data.local.entity.TaskEntity
@@ -51,6 +58,8 @@ import dev.reifold.app.data.view.TaskProperty
 import dev.reifold.app.data.view.TaskSort
 import dev.reifold.app.data.view.ViewConfig
 import dev.reifold.app.feature.task.TaskNavigator
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * One project and its tasks, in the layout and order its view was last left in. A
@@ -74,6 +83,7 @@ fun ProjectScreen(
     var adding by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
+    var purging by rememberSaveable { mutableStateOf<String?>(null) }
 
     val addAction: (@Composable () -> Unit)? = if (state.canAddTask) {
         {
@@ -137,6 +147,7 @@ fun ProjectScreen(
                             ProjectViewModel.Message.ViewFailed -> R.string.view_error_save
                             ProjectViewModel.Message.FilterFailed -> R.string.view_error_filter
                             ProjectViewModel.Message.PresentationFailed -> R.string.view_error_options
+                            ProjectViewModel.Message.DeleteFailed -> R.string.task_error_delete
                         },
                     ),
                     onDismiss = viewModel::messageShown,
@@ -265,6 +276,22 @@ fun ProjectScreen(
                     }
                 }
             }
+
+            if (state.deleted.isNotEmpty()) {
+                Module(title = stringResource(R.string.project_trash)) {
+                    state.deleted.forEachIndexed { index, row ->
+                        if (index > 0) {
+                            RowSeparator()
+                        }
+                        TrashRow(
+                            title = row.task.title,
+                            deletedOn = row.task.deletedAt,
+                            onRestore = { viewModel.restoreDeleted(row.task) },
+                            onPurge = { purging = row.task.id },
+                        )
+                    }
+                }
+            }
         }
 
         if (adding) {
@@ -306,6 +333,20 @@ fun ProjectScreen(
                 onDismiss = { optionsOpen = false },
             )
         }
+
+        if (purging != null) {
+            ConfirmDialog(
+                title = stringResource(R.string.task_purge_title),
+                body = stringResource(R.string.task_purge_body),
+                confirmLabel = stringResource(R.string.project_trash_delete_forever),
+                onDismiss = { purging = null },
+                onConfirm = {
+                    val id = purging
+                    purging = null
+                    state.deleted.firstOrNull { it.task.id == id }?.let(viewModel::purgeDeleted)
+                },
+            )
+        }
     }
 }
 
@@ -337,8 +378,53 @@ private fun TaskRowList(
     }
 }
 
-/** What a group is called, in the words the rest of the app uses for it. */
+/** One deleted task, with the two things a trash row can do. */
 @Composable
+private fun TrashRow(
+    title: String,
+    deletedOn: Instant?,
+    onRestore: () -> Unit,
+    onPurge: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (deletedOn != null) {
+            Text(
+                text = stringResource(
+                    R.string.project_trash_deleted_on,
+                    formatDate(deletedOn.atZone(ZoneId.systemDefault()).toLocalDate()),
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row {
+            TextButton(
+                onClick = onRestore,
+                contentPadding = PaddingValues(horizontal = Spacing.sm),
+            ) {
+                Text(stringResource(R.string.task_restore))
+            }
+            TextButton(
+                onClick = onPurge,
+                contentPadding = PaddingValues(horizontal = Spacing.sm),
+            ) {
+                Text(stringResource(R.string.project_trash_delete_forever))
+            }
+        }
+    }
+}
+
+/** What a group is called, in the words the rest of the app uses for it. */@Composable
 private fun groupLabel(key: TaskGroupKey, statusNames: Map<String, String>): String = when (key) {
     TaskGroupKey.All -> stringResource(R.string.project_tasks)
     is TaskGroupKey.Status -> statusNames[key.id].orEmpty()

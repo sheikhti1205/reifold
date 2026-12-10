@@ -3,6 +3,7 @@ package dev.reifold.app.feature.task
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,10 +51,16 @@ fun TaskDetailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val deleted by viewModel.isDeleted.collectAsStateWithLifecycle()
     var renaming by rememberSaveable { mutableStateOf(false) }
     var noting by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var confirmingArchive by rememberSaveable { mutableStateOf(false) }
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(deleted) {
+        if (deleted) onBack()
+    }
 
     val task = state.task
     val archived = task?.archivedAt != null
@@ -88,6 +95,7 @@ fun TaskDetailScreen(
                         TaskViewModel.Message.UpdateFailed -> R.string.task_error_update
                         TaskViewModel.Message.ArchiveFailed -> R.string.task_error_archive
                         TaskViewModel.Message.RestoreFailed -> R.string.task_error_restore
+                        TaskViewModel.Message.DeleteFailed -> R.string.task_error_delete
                     },
                 ),
                 onDismiss = viewModel::messageShown,
@@ -172,6 +180,11 @@ fun TaskDetailScreen(
                             onClick = { confirmingArchive = true },
                         )
                     }
+                    RowSeparator()
+                    ActionRow(
+                        label = stringResource(R.string.task_delete),
+                        onClick = { confirmingDelete = true },
+                    )
                 }
             }
         }
@@ -231,6 +244,19 @@ fun TaskDetailScreen(
             onConfirm = {
                 confirmingArchive = false
                 viewModel.setArchived(true)
+            },
+        )
+    }
+
+    if (confirmingDelete) {
+        ConfirmDialog(
+            title = stringResource(R.string.task_delete_title),
+            body = stringResource(R.string.task_delete_body),
+            confirmLabel = stringResource(R.string.task_delete),
+            onDismiss = { confirmingDelete = false },
+            onConfirm = {
+                confirmingDelete = false
+                viewModel.delete()
             },
         )
     }

@@ -5,7 +5,11 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import dev.reifold.app.data.local.dao.ActivityDao
+import dev.reifold.app.data.local.dao.BackupDao
 import dev.reifold.app.data.local.dao.ChecklistDao
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.ReminderDao
@@ -46,7 +50,7 @@ import dev.reifold.app.data.local.entity.WorkspaceEntity
         ActivityEventEntity::class,
         ReminderEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -68,10 +72,24 @@ abstract class ReiFoldDatabase : RoomDatabase() {
 
     abstract fun reminderDao(): ReminderDao
 
+    abstract fun backupDao(): BackupDao
+
     companion object {
         const val NAME = "reifold.db"
 
+        /**
+         * Version 2 adds the trash. A deleted task keeps its row and sets
+         * [TaskEntity.deletedAt], so restoring needs no copy of the data.
+         */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL("ALTER TABLE tasks ADD COLUMN deletedAt INTEGER DEFAULT NULL")
+            }
+        }
+
         fun build(context: Context): ReiFoldDatabase =
-            Room.databaseBuilder(context, ReiFoldDatabase::class.java, NAME).build()
+            Room.databaseBuilder(context, ReiFoldDatabase::class.java, NAME)
+                .addMigrations(MIGRATION_1_2)
+                .build()
     }
 }

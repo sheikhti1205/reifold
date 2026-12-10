@@ -235,3 +235,47 @@ The filter lives in the module header beside "Add task", because it changes whic
 tasks the module holds rather than how the whole screen is drawn; the layout switch
 stays beside the project's name. When the filter hides every task, the module says so
 and offers Clear filter, so an empty list is never mistaken for an empty project.
+
+## 2026-12-11: A view sorts, groups and chooses what a row shows
+
+A view now stores its sort key, its direction, its grouping and the secondary
+properties its rows carry, in the same versioned settings object as its layout and
+filter. Version 3 reads versions 1 and 2 unchanged: an older view opens with the
+default order and every property visible.
+
+Ordering and grouping are pure functions over the one task record, with a selector
+so list rows and board cards share the rules. Undated work stays last whichever
+way a deadline sort runs, because a task without a date has no place in that order
+and putting it first would bury the work that has one. Groups are ordered by the
+project's own status order, then priority from urgent down, then deadline from
+overdue to undated, and empty groups are dropped so a grouped list has no headings
+over nothing.
+
+The board always groups by status, because that is what a board is; the sheet says
+so and keeps the grouping choice for the list. The control that opens the sheet
+sits beside the layout switch and wears the accent while the view differs from the
+default, so a list that looks unusual says why. It is an icon rather than a fourth
+text button, because the header has to stay inside 360dp.
+
+## 2026-12-11: Deleting is a move to the trash
+
+A deleted task keeps its row and sets a deletion time. Every query that feeds a
+list, a count or a board excludes it, so one delete really does remove it from
+Home, My Tasks, the project, its counts and its board without the views knowing
+about the trash. The row is what makes restore possible, so the trash holds no
+copy and cannot drift from the task.
+
+Delete is offered on the task screen behind a confirmation. The project's Trash
+module lists what was deleted with the day it happened, and offers Restore or
+Delete forever; deleting forever asks again and then removes the row. Restoring
+clears the deletion time only, so an archived task returns to the archive and an
+open task returns to its project list, which is where it was.
+
+The activity line is written when the task is deleted, because the trash has no
+history of its own, and deleting an already deleted task writes nothing. Purging
+writes no second line: the deletion was already recorded, and a line may outlive
+the task it describes.
+
+The store moves to version 2 by adding a nullable deletion time to the task table,
+with a manual migration so an install keeps its tasks. Backup files already carry
+the field. The project's Trash module appears only when something is in it.

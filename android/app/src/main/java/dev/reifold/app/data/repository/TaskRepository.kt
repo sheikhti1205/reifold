@@ -33,6 +33,10 @@ class TaskRepository(
     fun observeArchivedTasks(projectId: String): Flow<List<TaskEntity>> =
         taskDao.observeArchivedByProject(projectId)
 
+    /** Tasks deleted from the project, newest deletion first, waiting to be restored or purged. */
+    fun observeDeletedTasks(projectId: String): Flow<List<TaskEntity>> =
+        taskDao.observeDeletedByProject(projectId)
+
     fun observeTask(taskId: String): Flow<TaskEntity?> = taskDao.observeTask(taskId)
 
     fun observeOpenTasks(): Flow<List<TaskSummary>> = taskDao.observeOpenTasks()
@@ -156,8 +160,14 @@ class TaskRepository(
         }
     }
 
+    /**
+     * Deleting moves the task to the trash instead of dropping the row, so the
+     * work can be recovered. The activity line is written now, because the trash
+     * holds no history of its own.
+     */
     suspend fun deleteTask(taskId: String) {
         val task = requireTask(taskId)
+        if (task.deletedAt != null) return
         activity.record(
             type = ActivityEventType.DELETED,
             entityType = ActivityRecorder.ENTITY_TASK,
@@ -165,8 +175,35 @@ class TaskRepository(
             workspaceId = task.workspaceId,
             subject = task.title,
         ) {
-            taskDao.delete(taskId)
+            taskDao.moveToTrash(taskId, clock.instant())
         }
+    }
+
+    /** Returns a deleted task to wherever it was: the archive, or its open list. */
+    suspend fun restoreDeletedTask(taskId: String) {
+        val task = requireTask(taskId)
+        if (task.deletedAt == null) return
+        activity.record(
+            type = ActivityEventType.RESTORED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.restoreFromTrash(taskId, clock.instant())
+        }
+    }
+
+    /**
+     * Removes a deleted task for good. It only runs on a task that is already in
+     * the trash, so a stray call cannot skip the step that makes it reversible,
+     * and it writes no second activity line: the deletion was recorded when the
+     * task left the list.
+     */
+    suspend fun purgeTask(taskId: String) {
+        val task = requireTask(taskId)
+        require(task.deletedAt != null) { "Only a deleted task can be purged" }
+        taskDao.delete(taskId)
     }
 
     suspend fun renameTask(taskId: String, title: String) {

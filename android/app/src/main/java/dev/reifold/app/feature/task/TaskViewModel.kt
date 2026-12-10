@@ -47,11 +47,15 @@ class TaskViewModel(
             get() = statuses.firstOrNull { it.id == task?.statusId }?.name.orEmpty()
     }
 
-    enum class Message { UpdateFailed, ArchiveFailed, RestoreFailed }
+    enum class Message { UpdateFailed, ArchiveFailed, RestoreFailed, DeleteFailed }
 
     private val messages = MutableStateFlow<Message?>(null)
 
+    /** Set once the task is in the trash, so the screen can leave before it empties. */
+    private val deleted = MutableStateFlow(false)
+
     val message: StateFlow<Message?> = messages.asStateFlow()
+    val isDeleted: StateFlow<Boolean> = deleted.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<UiState> = taskRepository.observeTask(taskId)
@@ -100,6 +104,20 @@ class TaskViewModel(
 
     fun messageShown() {
         messages.value = null
+    }
+
+    /** Moves the task to its project's trash, then lets the screen close. */
+    fun delete() {
+        viewModelScope.launch {
+            try {
+                taskRepository.deleteTask(taskId)
+                deleted.value = true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.DeleteFailed
+            }
+        }
     }
 
     private fun update(

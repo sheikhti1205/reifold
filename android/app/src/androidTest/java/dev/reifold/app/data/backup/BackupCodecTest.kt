@@ -1,0 +1,217 @@
+package dev.reifold.app.data.backup
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.reifold.app.core.model.ActivityEventType
+import dev.reifold.app.core.model.LayoutType
+import dev.reifold.app.core.model.Priority
+import dev.reifold.app.core.model.ReminderState
+import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.core.model.WorkspaceKind
+import dev.reifold.app.data.local.entity.ActivityEventEntity
+import dev.reifold.app.data.local.entity.ChecklistItemEntity
+import dev.reifold.app.data.local.entity.ProjectEntity
+import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.local.entity.ReminderEntity
+import dev.reifold.app.data.local.entity.SavedViewEntity
+import dev.reifold.app.data.local.entity.TagEntity
+import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.local.entity.TaskTagEntity
+import dev.reifold.app.data.local.entity.WorkspaceEntity
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The backup file must survive a round trip with every field intact, and a file
+ * that describes rows it does not contain must be refused rather than half
+ * written.
+ */
+@RunWith(AndroidJUnit4::class)
+class BackupCodecTest {
+
+    private val at = Instant.parse("2026-12-11T01:00:00Z")
+
+    private fun fullBackup(): BackupData {
+        val workspace = WorkspaceEntity(
+            id = "workspace",
+            kind = WorkspaceKind.PERSONAL,
+            name = "Personal",
+            createdAt = at,
+            updatedAt = at,
+        )
+        val project = ProjectEntity(
+            id = "project",
+            workspaceId = workspace.id,
+            name = "Launch",
+            description = "Ship it",
+            isStarred = true,
+            sortKey = 1.5,
+            createdAt = at,
+            updatedAt = at,
+        )
+        val status = ProjectStatusEntity(
+            id = "status",
+            projectId = project.id,
+            name = "To do",
+            category = StatusCategory.NOT_STARTED,
+            sortOrder = 0,
+        )
+        val task = TaskEntity(
+            id = "task",
+            workspaceId = workspace.id,
+            projectId = project.id,
+            statusId = status.id,
+            title = "Write the brief",
+            description = "Two pages",
+            priority = Priority.HIGH,
+            startDate = LocalDate.of(2026, 12, 10),
+            plannedDate = LocalDate.of(2026, 12, 11),
+            dueDate = LocalDate.of(2026, 12, 12),
+            dueTime = LocalTime.of(9, 30),
+            timeZoneId = "Asia/Dhaka",
+            estimateMinutes = 45,
+            sortKey = 2.0,
+            createdAt = at,
+            updatedAt = at,
+        )
+        return BackupData(
+            exportedAt = at,
+            workspaces = listOf(workspace),
+            projects = listOf(project),
+            statuses = listOf(status),
+            tasks = listOf(task),
+            checklistItems = listOf(
+                ChecklistItemEntity(
+                    id = "item",
+                    taskId = task.id,
+                    title = "Show numbers",
+                    createdAt = at,
+                    updatedAt = at,
+                ),
+            ),
+            tags = listOf(
+                TagEntity(
+                    id = "tag",
+                    workspaceId = workspace.id,
+                    name = "Writing",
+                    createdAt = at,
+                    updatedAt = at,
+                ),
+            ),
+            taskTags = listOf(TaskTagEntity(taskId = task.id, tagId = "tag")),
+            savedViews = listOf(
+                SavedViewEntity(
+                    id = "view",
+                    workspaceId = workspace.id,
+                    projectId = project.id,
+                    name = "Tasks",
+                    layoutType = LayoutType.BOARD,
+                    configJson = "{}",
+                    createdAt = at,
+                    updatedAt = at,
+                ),
+            ),
+            activity = listOf(
+                ActivityEventEntity(
+                    id = "event",
+                    workspaceId = workspace.id,
+                    entityType = "task",
+                    entityId = task.id,
+                    type = ActivityEventType.CREATED,
+                    subject = task.title,
+                    createdAt = at,
+                ),
+            ),
+            reminders = listOf(
+                ReminderEntity(
+                    id = "reminder",
+                    taskId = task.id,
+                    triggerAt = at,
+                    state = ReminderState.PENDING,
+                    notificationId = 17,
+                    createdAt = at,
+                    updatedAt = at,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun fullBackupSurvivesRoundTrip() {
+        val original = fullBackup()
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(original))
+
+        assertTrue(decoded is BackupDecode.Valid)
+        assertEquals(original, (decoded as BackupDecode.Valid).data)
+    }
+
+    @Test
+    fun fileThatIsNotABackupIsRefused() {
+        assertEquals(
+            BackupDecode.Invalid(BackupProblem.NotABackup),
+            BackupCodec.decode("""{"hello":"world"}"""),
+        )
+        assertEquals(
+            BackupDecode.Invalid(BackupProblem.NotABackup),
+            BackupCodec.decode("not json"),
+        )
+    }
+
+    @Test
+    fun newerFileVersionIsRefused() {
+        val text = """{"format":"${BackupCodec.FORMAT}","version":99,"exportedAt":"$at"}"""
+
+        assertEquals(
+            BackupDecode.Invalid(BackupProblem.UnsupportedVersion),
+            BackupCodec.decode(text),
+        )
+    }
+
+    @Test
+    fun taskWithForeignStatusIsRefused() {
+        val original = fullBackup()
+        val otherProject = original.projects.first().copy(id = "other", name = "Other")
+        val broken = original.copy(
+            projects = original.projects + otherProject,
+            tasks = original.tasks.map { it.copy(projectId = otherProject.id) },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun rowPointingAtMissingRowIsRefused() {
+        val original = fullBackup()
+        val broken = original.copy(tasks = original.tasks.map { it.copy(statusId = "missing") })
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun repeatedKeyIsRefused() {
+        val original = fullBackup()
+        val broken = original.copy(tasks = original.tasks + original.tasks.first())
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun emptyFileIsRefused() {
+        val empty = BackupData(exportedAt = at)
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(empty))
+    }
+
+    @Test
+    fun damagedFieldIsReportedAsCorrupt() {
+        val text = BackupCodec.encode(fullBackup())
+            .replace("\"priority\":\"HIGH\"", "\"priority\":\"NOT_A_PRIORITY\"")
+
+        assertEquals(BackupDecode.Invalid(BackupProblem.Corrupt), BackupCodec.decode(text))
+    }
+}

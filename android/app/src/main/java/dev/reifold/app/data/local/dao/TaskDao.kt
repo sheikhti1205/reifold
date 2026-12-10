@@ -13,22 +13,29 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface TaskDao {
 
-    @Query("SELECT * FROM tasks WHERE projectId = :projectId AND archivedAt IS NULL ORDER BY sortKey")
+    @Query("SELECT * FROM tasks WHERE projectId = :projectId AND archivedAt IS NULL AND deletedAt IS NULL ORDER BY sortKey")
     fun observeByProject(projectId: String): Flow<List<TaskEntity>>
 
     @Query(
         "SELECT * FROM tasks WHERE projectId = :projectId AND archivedAt IS NOT NULL " +
-            "ORDER BY archivedAt DESC, rowid DESC",
+            "AND deletedAt IS NULL ORDER BY archivedAt DESC, rowid DESC",
     )
     fun observeArchivedByProject(projectId: String): Flow<List<TaskEntity>>
 
-    @Query("SELECT * FROM tasks WHERE archivedAt IS NULL ORDER BY sortKey")
+    /** Tasks deleted from a project, newest deletion first. */
+    @Query(
+        "SELECT * FROM tasks WHERE projectId = :projectId AND deletedAt IS NOT NULL " +
+            "ORDER BY deletedAt DESC, rowid DESC",
+    )
+    fun observeDeletedByProject(projectId: String): Flow<List<TaskEntity>>
+
+    @Query("SELECT * FROM tasks WHERE archivedAt IS NULL AND deletedAt IS NULL ORDER BY sortKey")
     fun observeActive(): Flow<List<TaskEntity>>
 
     @Query(
         "SELECT t.*, p.name AS projectName FROM tasks t " +
             "INNER JOIN projects p ON p.id = t.projectId " +
-            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.completedAt IS NULL " +
+            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.deletedAt IS NULL AND t.completedAt IS NULL " +
             "AND t.dueDate IS NOT NULL AND t.dueDate < :today " +
             "ORDER BY t.dueDate, t.sortKey",
     )
@@ -41,7 +48,7 @@ interface TaskDao {
     @Query(
         "SELECT t.*, p.name AS projectName FROM tasks t " +
             "INNER JOIN projects p ON p.id = t.projectId " +
-            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.completedAt IS NULL " +
+            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.deletedAt IS NULL AND t.completedAt IS NULL " +
             "AND (t.dueDate = :day OR t.plannedDate = :day) " +
             "AND (t.dueDate IS NULL OR t.dueDate >= :day) " +
             "ORDER BY t.dueDate IS NULL, t.sortKey",
@@ -52,12 +59,12 @@ interface TaskDao {
     @Query(
         "SELECT t.*, p.name AS projectName FROM tasks t " +
             "INNER JOIN projects p ON p.id = t.projectId " +
-            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.completedAt IS NULL " +
+            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.deletedAt IS NULL AND t.completedAt IS NULL " +
             "ORDER BY t.dueDate IS NULL, t.dueDate, t.sortKey",
     )
     fun observeOpenTasks(): Flow<List<TaskSummary>>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE projectId = :projectId AND archivedAt IS NULL")
+    @Query("SELECT COUNT(*) FROM tasks WHERE projectId = :projectId AND archivedAt IS NULL AND deletedAt IS NULL")
     fun observeProjectCount(projectId: String): Flow<Int>
 
     @Query("SELECT * FROM tasks WHERE id = :id")
@@ -89,6 +96,12 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET archivedAt = NULL, updatedAt = :at WHERE id = :id")
     suspend fun restore(id: String, at: Instant)
+
+    @Query("UPDATE tasks SET deletedAt = :at, updatedAt = :at WHERE id = :id")
+    suspend fun moveToTrash(id: String, at: Instant)
+
+    @Query("UPDATE tasks SET deletedAt = NULL, updatedAt = :at WHERE id = :id")
+    suspend fun restoreFromTrash(id: String, at: Instant)
 
     @Query("UPDATE tasks SET statusId = :statusId, updatedAt = :at WHERE id = :id")
     suspend fun moveToStatus(id: String, statusId: String, at: Instant)

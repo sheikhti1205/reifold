@@ -70,4 +70,10 @@ data class TaskEntity(
     val updatedAt: Instant,
     val completedAt: Instant? = null,
     val archivedAt: Instant? = null,
+    /**
+     * Set when the task is deleted. A deleted task leaves every list and waits in
+     * its project's trash until it is restored or deleted for good, so a wrong tap
+     * never costs the work.
+     */
+    val deletedAt: Instant? = null,
 )

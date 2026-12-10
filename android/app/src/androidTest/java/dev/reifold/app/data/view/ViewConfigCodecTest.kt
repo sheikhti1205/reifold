@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 class ViewConfigCodecTest {
 
     @Test
-    fun `version three round trips every setting`() {
+    fun versionThreeRoundTripsEverySetting() {
         val config = ViewConfig(
             layout = LayoutType.BOARD,
             filter = TaskFilter(statusIds = setOf("doing"), due = DueFilter.NEXT_SEVEN_DAYS),
@@ -31,14 +31,14 @@ class ViewConfigCodecTest {
     }
 
     @Test
-    fun `an empty property list is remembered as titles only`() {
+    fun emptyPropertyListIsRememberedAsTitlesOnly() {
         val config = ViewConfig(visible = emptySet())
 
         assertEquals(emptySet<TaskProperty>(), ViewConfigCodec.decode(ViewConfigCodec.encode(config)).visible)
     }
 
     @Test
-    fun `a version one view still opens`() {
+    fun versionOneViewStillOpens() {
         val stored = """{"version":1,"layout":"BOARD"}"""
 
         val decoded = ViewConfigCodec.decode(stored)
@@ -51,7 +51,7 @@ class ViewConfigCodecTest {
     }
 
     @Test
-    fun `a version two view keeps its filter and gains the defaults`() {
+    fun versionTwoViewKeepsFilterAndGainsDefaults() {
         val stored = """
             {"version":2,"layout":"LIST",
              "filter":{"statuses":["doing"],"priorities":["HIGH"],"due":"TODAY"}}
@@ -72,7 +72,7 @@ class ViewConfigCodecTest {
     }
 
     @Test
-    fun `an unknown group name falls back to no grouping`() {
+    fun unknownGroupNameFallsBackToNoGrouping() {
         val stored = """
             {"version":3,"layout":"LIST","group":"SOMETHING",
              "sort":{"key":"TITLE","direction":"ASCENDING"},"visible":[]}
@@ -85,7 +85,7 @@ class ViewConfigCodecTest {
     }
 
     @Test
-    fun `unreadable text falls back to the default view`() {
+    fun unreadableTextFallsBackToDefaultView() {
         val decoded = ViewConfigCodec.decode("not json at all")
 
         assertEquals(ViewConfig.DEFAULT, decoded)

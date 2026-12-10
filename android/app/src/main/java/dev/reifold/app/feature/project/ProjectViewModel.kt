@@ -75,6 +75,7 @@ class ProjectViewModel(
         val columns: List<BoardColumn> = emptyList(),
         val groups: List<TaskGroup> = emptyList(),
         val archived: List<TaskRow> = emptyList(),
+        val deleted: List<TaskRow> = emptyList(),
         val filter: TaskFilter = TaskFilter(),
         val sort: TaskSort = TaskSort.DEFAULT,
         val groupBy: GroupBy = GroupBy.NONE,
@@ -83,7 +84,14 @@ class ProjectViewModel(
         val canAddTask: Boolean = false,
     )
 
-    enum class Message { CreateFailed, UpdateFailed, ViewFailed, FilterFailed, PresentationFailed }
+    enum class Message {
+        CreateFailed,
+        UpdateFailed,
+        ViewFailed,
+        FilterFailed,
+        PresentationFailed,
+        DeleteFailed,
+    }
 
     private val messages = MutableStateFlow<Message?>(null)
     private val statuses: StateFlow<List<ProjectStatusEntity>> = projectRepository
@@ -92,6 +100,21 @@ class ProjectViewModel(
     private val views: StateFlow<List<SavedViewEntity>> = savedViewRepository
         .observeViews(projectId)
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /**
+     * The two lists that leave the project's active tasks. They arrive as one
+     * flow so the state combine below stays under the typed overloads.
+     */
+    private val removed: StateFlow<Pair<List<TaskEntity>, List<TaskEntity>>> = combine(
+        taskRepository.observeArchivedTasks(projectId),
+        taskRepository.observeDeletedTasks(projectId),
+    ) { archivedTasks, deletedTasks ->
+        archivedTasks to deletedTasks
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList<TaskEntity>() to emptyList(),
+    )
 
     val message: StateFlow<Message?> = messages.asStateFlow()
 
@@ -110,10 +133,11 @@ class ProjectViewModel(
     val state: StateFlow<UiState> = combine(
         projectRepository.observeProject(projectId),
         taskRepository.observeTasks(projectId),
-        taskRepository.observeArchivedTasks(projectId),
+        removed,
         statuses,
         views,
-    ) { project, tasks, archivedTasks, statusList, viewList ->
+    ) { project, tasks, removedTasks, statusList, viewList ->
+        val (archivedTasks, deletedTasks) = removedTasks
         val names = statusList.associate { it.id to it.name }
         val view = viewList.firstOrNull { it.isDefault } ?: viewList.firstOrNull()
         val config = view?.let { ViewConfigCodec.decode(it.configJson) } ?: ViewConfig()
@@ -148,6 +172,9 @@ class ProjectViewModel(
             },
             groups = groups.map { (key, groupRows) -> TaskGroup(key = key, rows = groupRows) },
             archived = archivedTasks.map { task ->
+                TaskRow(task = task, statusName = names[task.statusId].orEmpty())
+            },
+            deleted = deletedTasks.map { task ->
                 TaskRow(task = task, statusName = names[task.statusId].orEmpty())
             },
             filter = filter,
@@ -252,6 +279,27 @@ class ProjectViewModel(
 
     fun messageShown() {
         messages.value = null
+    }
+
+    /** Moves a task to the project's trash. It leaves every list until restored. */
+    fun deleteTask(task: TaskEntity) = changeTask { taskRepository.deleteTask(task.id) }
+
+    /** Returns a trashed task to where it was before it was deleted. */
+    fun restoreDeleted(task: TaskEntity) = changeTask { taskRepository.restoreDeletedTask(task.id) }
+
+    /** Removes a trashed task for good, after the screen confirmed it. */
+    fun purgeDeleted(task: TaskEntity) = changeTask { taskRepository.purgeTask(task.id) }
+
+    private fun changeTask(change: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                change()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.DeleteFailed
+            }
+        }
     }
 
     companion object {

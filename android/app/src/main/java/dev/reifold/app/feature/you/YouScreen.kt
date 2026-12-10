@@ -1,6 +1,9 @@
 package dev.reifold.app.feature.you
 
 import androidx.annotation.StringRes
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,17 +21,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.BuildConfig
 import dev.reifold.app.R
 import dev.reifold.app.core.design.components.BrandMark
@@ -39,6 +51,8 @@ import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.design.theme.ThemeMode
 import dev.reifold.app.core.design.theme.accentPreviewColor
 import dev.reifold.app.core.preferences.AppearanceSettings
+import dev.reifold.app.data.backup.BackupProblem
+import java.time.LocalDate
 
 private data class ThemeOption(
     val mode: ThemeMode,
@@ -124,6 +138,8 @@ fun YouScreen(
                 )
             }
         }
+
+        DataSection()
 
         SectionLabel(stringResource(R.string.you_about), modifier = Modifier.padding(top = Spacing.sm))
         Row(
@@ -238,4 +254,111 @@ private fun AccentSwatch(
             },
         )
     }
+}
+
+/**
+ * Back up and restore, next to the settings that live on the device. Both go
+ * through the system file picker, so the app never asks for storage permission
+ * and the person chooses where the file lives.
+ */
+@Composable
+private fun DataSection(
+    viewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory),
+) {
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> if (uri != null) viewModel.export(uri) }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) pendingRestore = uri }
+
+    SectionLabel(
+        text = stringResource(R.string.you_data),
+        modifier = Modifier.padding(top = Spacing.sm),
+    )
+    Text(
+        text = stringResource(R.string.you_data_body),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        OutlinedButton(
+            onClick = { exportLauncher.launch("reifold-backup-${LocalDate.now()}.json") },
+            modifier = Modifier.weight(1f),
+            enabled = status != BackupViewModel.Status.Working,
+        ) {
+            Text(stringResource(R.string.you_backup))
+        }
+        OutlinedButton(
+            onClick = { restoreLauncher.launch(arrayOf("application/json", "*/*")) },
+            modifier = Modifier.weight(1f),
+            enabled = status != BackupViewModel.Status.Working,
+        ) {
+            Text(stringResource(R.string.you_restore))
+        }
+    }
+    Text(
+        text = stringResource(R.string.you_backup_warning),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+    statusMessage(status)?.let { (text, isError) ->
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (isError) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
+    }
+
+    val restoreUri = pendingRestore
+    if (restoreUri != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRestore = null },
+            title = { Text(stringResource(R.string.you_restore_title)) },
+            text = { Text(stringResource(R.string.you_restore_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRestore = null
+                        viewModel.restore(restoreUri)
+                    },
+                ) {
+                    Text(stringResource(R.string.you_restore))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestore = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun statusMessage(status: BackupViewModel.Status): Pair<String, Boolean>? = when (status) {
+    BackupViewModel.Status.Idle, BackupViewModel.Status.Working -> null
+    BackupViewModel.Status.Exported -> stringResource(R.string.you_backup_done) to false
+    BackupViewModel.Status.Restored -> stringResource(R.string.you_restore_done) to false
+    BackupViewModel.Status.FileFailed -> stringResource(R.string.you_backup_file_failed) to true
+    is BackupViewModel.Status.NotRestored -> stringResource(
+        when (status.problem) {
+            BackupProblem.NotABackup -> R.string.you_backup_not_a_backup
+            BackupProblem.UnsupportedVersion -> R.string.you_backup_newer
+            BackupProblem.Corrupt -> R.string.you_backup_corrupt
+            BackupProblem.BrokenReferences -> R.string.you_backup_orphaned
+        },
+    ) to true
 }
