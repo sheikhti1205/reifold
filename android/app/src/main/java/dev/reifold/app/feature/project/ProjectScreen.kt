@@ -42,6 +42,7 @@ import dev.reifold.app.core.design.components.SectionHeader
 import dev.reifold.app.core.design.components.TaskDialog
 import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.components.ViewOptionsButton
+import dev.reifold.app.core.design.components.ViewOption
 import dev.reifold.app.core.design.components.ViewOptionsSheet
 import dev.reifold.app.core.design.components.priorityLabel
 import dev.reifold.app.core.design.components.taskMetaLine
@@ -148,6 +149,10 @@ fun ProjectScreen(
                             ProjectViewModel.Message.FilterFailed -> R.string.view_error_filter
                             ProjectViewModel.Message.PresentationFailed -> R.string.view_error_options
                             ProjectViewModel.Message.DeleteFailed -> R.string.task_error_delete
+                            ProjectViewModel.Message.ViewCreateFailed -> R.string.view_error_create
+                            ProjectViewModel.Message.ViewRenameFailed -> R.string.view_error_rename
+                            ProjectViewModel.Message.ViewResetFailed -> R.string.view_error_reset
+                            ProjectViewModel.Message.ViewDeleteFailed -> R.string.view_error_delete
                         },
                     ),
                     onDismiss = viewModel::messageShown,
@@ -326,6 +331,25 @@ fun ProjectScreen(
                 initialSort = state.sort,
                 initialGroup = state.groupBy,
                 initialVisible = state.visible,
+                viewId = state.viewId,
+                views = state.views.map { ViewOption(id = it.id, name = it.name) },
+                onSelectView = { id ->
+                    optionsOpen = false
+                    viewModel.selectView(id)
+                },
+                onCreateView = { name ->
+                    optionsOpen = false
+                    viewModel.createView(name)
+                },
+                onRenameView = viewModel::renameView,
+                onResetView = {
+                    optionsOpen = false
+                    viewModel.resetView()
+                },
+                onDeleteView = {
+                    optionsOpen = false
+                    viewModel.deleteView()
+                },
                 onApply = { sort, group, visible ->
                     optionsOpen = false
                     viewModel.setPresentation(sort, group, visible)

@@ -18,7 +18,12 @@ import dev.reifold.app.data.repository.SavedViewRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
 import dev.reifold.app.data.view.DueFilter
+import dev.reifold.app.data.view.GroupBy
+import dev.reifold.app.data.view.SortKey
 import dev.reifold.app.data.view.TaskFilter
+import dev.reifold.app.data.view.TaskProperty
+import dev.reifold.app.data.view.TaskSort
+import dev.reifold.app.data.view.ViewConfig
 import dev.reifold.app.data.view.ViewConfigCodec
 import java.time.Clock
 import java.time.Instant
@@ -392,6 +397,106 @@ class ReiFoldDataTest {
         val older = ViewConfigCodec.decode("""{"version":1,"layout":"BOARD"}""")
         assertEquals(LayoutType.BOARD, older.layout)
         assertFalse(older.filter.isActive)
+    }
+
+    @Test
+    fun aNewViewStartsFromTheOneInUseAndBecomesCurrent() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val original = savedViewRepository.ensureView(project.id)
+        savedViewRepository.setLayout(original.id, LayoutType.BOARD)
+        savedViewRepository.setFilter(
+            original.id,
+            TaskFilter(priorities = setOf(Priority.HIGH)),
+        )
+
+        val variation = savedViewRepository.createView(project.id, "  Review board  ")
+
+        assertEquals("Review board", variation.name)
+        assertEquals(LayoutType.BOARD, variation.layoutType)
+        assertEquals(
+            TaskFilter(priorities = setOf(Priority.HIGH)),
+            ViewConfigCodec.decode(variation.configJson).filter,
+        )
+        assertEquals(variation.id, savedViewRepository.ensureView(project.id).id)
+        assertEquals(
+            listOf(variation.id),
+            savedViewRepository.observeViews(project.id).first()
+                .filter { it.isDefault }
+                .map { it.id },
+        )
+        assertEquals(2, savedViewRepository.observeViews(project.id).first().size)
+    }
+
+    @Test
+    fun switchingViewsLeavesOneCurrentView() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val first = savedViewRepository.ensureView(project.id)
+        val second = savedViewRepository.createView(project.id, "Next")
+
+        savedViewRepository.selectView(project.id, first.id)
+
+        assertEquals(first.id, savedViewRepository.ensureView(project.id).id)
+        assertEquals(
+            listOf(first.id),
+            savedViewRepository.observeViews(project.id).first()
+                .filter { it.isDefault }
+                .map { it.id },
+        )
+
+        savedViewRepository.selectView(project.id, second.id)
+        assertEquals(second.id, savedViewRepository.ensureView(project.id).id)
+    }
+
+    @Test
+    fun aViewCanBeRenamedAndResetWithoutLosingItsLayout() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val view = savedViewRepository.ensureView(project.id)
+        savedViewRepository.setLayout(view.id, LayoutType.BOARD)
+        savedViewRepository.setFilter(
+            view.id,
+            TaskFilter(priorities = setOf(Priority.URGENT)),
+        )
+        savedViewRepository.setPresentation(
+            viewId = view.id,
+            sort = TaskSort(key = SortKey.TITLE),
+            group = GroupBy.PRIORITY,
+            visible = setOf(TaskProperty.PRIORITY),
+        )
+
+        savedViewRepository.renameView(view.id, "  Board  ")
+        val renamed = savedViewRepository.ensureView(project.id)
+        assertEquals("Board", renamed.name)
+        assertEquals(LayoutType.BOARD, renamed.layoutType)
+
+        savedViewRepository.resetView(view.id)
+
+        val reset = savedViewRepository.ensureView(project.id)
+        assertEquals("Board", reset.name)
+        assertEquals(LayoutType.BOARD, reset.layoutType)
+        val config = ViewConfigCodec.decode(reset.configJson)
+        assertEquals(LayoutType.BOARD, config.layout)
+        assertFalse(config.filter.isActive)
+        assertEquals(TaskSort.DEFAULT, config.sort)
+        assertEquals(GroupBy.NONE, config.group)
+        assertEquals(ViewConfig.DEFAULT_VISIBLE, config.visible)
+    }
+
+    @Test
+    fun aProjectKeepsAtLeastOneView() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val only = savedViewRepository.ensureView(project.id)
+
+        assertTrue(runCatching { savedViewRepository.deleteView(only.id) }.isFailure)
+        assertEquals(1, savedViewRepository.observeViews(project.id).first().size)
+
+        val second = savedViewRepository.createView(project.id, "Second")
+        savedViewRepository.deleteView(second.id)
+
+        assertEquals(
+            listOf(only.id),
+            savedViewRepository.observeViews(project.id).first().map { it.id },
+        )
+        assertEquals(only.id, savedViewRepository.ensureView(project.id).id)
     }
 
     @Test

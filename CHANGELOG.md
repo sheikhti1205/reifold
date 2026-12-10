@@ -55,6 +55,20 @@ the browser prototype.
   all, and choose whether a row carries its status, deadline, priority or note.
   The view options sheet edits all three together, and the control that opens it
   wears the accent while the view differs from the default.
+- A project keeps several saved views. A new view starts from the one in use and
+  becomes the one the project opens with. Any view can be renamed, reset, or
+  deleted, and switching views changes only which one the project opens with.
+  A reset clears the filter, order, grouping and row details and keeps the
+  layout. A project always keeps at least one view.
+- A task can be planned for a day, which is what Home's Today section reads, and
+  a deadline can carry a time in the zone it was chosen in. Rows show the time
+  beside the date, and clearing a deadline clears its time.
+- A task can carry a reminder at a chosen day and time. The reminder arrives as a
+  notification that opens the app, is put back after a restart or an update, and
+  is not saved when notifications are off, because it could not reach you.
+- A task can carry tags. Naming a new tag on a task creates it and attaches it,
+  and the same name in different case is one tag. Taking a tag off a task leaves
+  it for the next task, and deleting a tag takes it off every task.
 - My Tasks has a search field that narrows the open tasks by title and note as
   you type. Quick capture opens from the Home and My Tasks headers, and sharing
   text to ReiFold from another app starts a new task with that text as its title.

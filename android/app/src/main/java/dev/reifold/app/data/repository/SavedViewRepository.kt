@@ -98,8 +98,8 @@ class SavedViewRepository(
     }
 
     /**
-     * Ordering, grouping and the visible properties are applied together, so the
-     * sheet writes one consistent configuration instead of three half-states.
+     * Sorts, groups and visible properties apply together, so the sheet writes one
+     * consistent configuration instead of three half-states.
      */
     suspend fun setPresentation(
         viewId: String,
@@ -123,5 +123,112 @@ class SavedViewRepository(
                 ),
             )
         }
+    }
+
+    /**
+     * A new view starts from the one in use, so naming a variation does not mean
+     * choosing everything again. It becomes the view the project opens with, which
+     * is what the person just asked for.
+     */
+    suspend fun createView(projectId: String, name: String): SavedViewEntity =
+        transactor.inTransaction {
+            val clean = cleanName(name)
+            val project = projectDao.find(projectId)
+                ?: throw IllegalArgumentException("Unknown project")
+            val existing = savedViewDao.listForProject(projectId)
+            val source = existing.firstOrNull { it.isDefault } ?: existing.firstOrNull()
+            val now = clock.instant()
+            val view = SavedViewEntity(
+                id = UUID.randomUUID().toString(),
+                workspaceId = project.workspaceId,
+                projectId = projectId,
+                name = clean,
+                layoutType = source?.layoutType ?: LayoutType.LIST,
+                configJson = source?.configJson
+                    ?: ViewConfigCodec.encode(ViewConfig(LayoutType.LIST)),
+                isDefault = true,
+                sortOrder = (existing.maxOfOrNull { it.sortOrder } ?: 0) + 1,
+                createdAt = now,
+                updatedAt = now,
+            )
+            savedViewDao.clearDefaultForProject(projectId)
+            savedViewDao.upsert(view)
+            view
+        }
+
+    /** Switching views changes which one the project opens with, nothing else. */
+    suspend fun selectView(projectId: String, viewId: String) {
+        transactor.inTransaction {
+            val view = savedViewDao.find(viewId)
+                ?: throw IllegalArgumentException("Unknown view")
+            if (view.projectId != projectId) throw IllegalArgumentException("View belongs elsewhere")
+            if (view.isDefault) return@inTransaction
+            savedViewDao.clearDefaultForProject(projectId)
+            savedViewDao.upsert(view.copy(isDefault = true, updatedAt = clock.instant()))
+        }
+    }
+
+    suspend fun renameView(viewId: String, name: String) {
+        val clean = cleanName(name)
+        transactor.inTransaction {
+            val view = savedViewDao.find(viewId)
+                ?: throw IllegalArgumentException("Unknown view")
+            if (view.name == clean) return@inTransaction
+            savedViewDao.upsert(view.copy(name = clean, updatedAt = clock.instant()))
+        }
+    }
+
+    /**
+     * Reset removes the settings this release can change and keeps the layout, so
+     * a board stays a board and only its filter, order, grouping and row details
+     * return to what a new view starts with.
+     */
+    suspend fun resetView(viewId: String) {
+        transactor.inTransaction {
+            val view = savedViewDao.find(viewId)
+                ?: throw IllegalArgumentException("Unknown view")
+            savedViewDao.upsert(
+                view.copy(
+                    configJson = ViewConfigCodec.encode(ViewConfig(layout = view.layoutType)),
+                    updatedAt = clock.instant(),
+                ),
+            )
+        }
+    }
+
+    /**
+     * A project keeps at least one view, because a screen with no view has nothing
+     * to draw. Deleting the view in use makes the first remaining one current.
+     */
+    suspend fun deleteView(viewId: String) {
+        transactor.inTransaction {
+            val view = savedViewDao.find(viewId)
+                ?: throw IllegalArgumentException("Unknown view")
+            val projectId = view.projectId
+                ?: throw IllegalArgumentException("A workspace view is not deleted here")
+            val siblings = savedViewDao.listForProject(projectId)
+            require(siblings.size > 1) { "A project keeps at least one view" }
+            if (view.isDefault) {
+                val next = siblings.first { it.id != view.id }
+                savedViewDao.upsert(next.copy(isDefault = true, updatedAt = clock.instant()))
+            }
+            savedViewDao.delete(view.id)
+        }
+    }
+
+    private fun cleanName(name: String): String {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "A view needs a name" }
+        require(clean.length <= MAX_NAME_LENGTH) {
+            "A view name is at most $MAX_NAME_LENGTH characters"
+        }
+        require(clean.none { it.isISOControl() }) {
+            "A view name cannot carry control characters"
+        }
+        return clean
+    }
+
+    companion object {
+        const val MAX_NAME_LENGTH = 40
     }
 }

@@ -279,3 +279,56 @@ the task it describes.
 The store moves to version 2 by adding a nullable deletion time to the task table,
 with a manual migration so an install keeps its tasks. Backup files already carry
 the field. The project's Trash module appears only when something is in it.
+
+## 2026-12-11: A reminder is a row, and an alarm is made from it
+
+The reminder is stored as one row per task: the moment and a notification id
+derived from the task and the moment, so setting the same reminder again
+replaces one notification rather than adding a second. The alarm is only an
+arrangement made from that row, which is why the app re-arms every pending
+reminder when it starts: alarms do not survive a restart or an update, and the
+row does.
+
+A moment in the past is refused instead of stored, because a reminder that can
+never fire would sit there looking set. Replacing a reminder cancels the old
+alarm first; cancelling clears the row and the alarm together. The receiver
+re-reads the task before it posts anything, so a task completed, archived or
+deleted after the reminder was set gets no notification, and the reminder is
+marked delivered either way so it stops counting as pending.
+
+Exact alarms are used when the system grants them and a wake-up alarm otherwise.
+The app asks for notification permission at the moment a reminder is set, and
+refuses to save the reminder when notifications are off: a saved reminder that
+cannot reach the person is a promise the app cannot keep.
+
+## 2026-12-11: A tag belongs to the workspace, and a task points at it
+
+Tags are workspace rows with unique names compared without case, and a task
+points at them through a link table. The same tag can be on many tasks, a tag
+survives being taken off one task, and deleting a tag takes it off every task
+through the link cascade. That is the defined behaviour when a tag is deleted,
+and it is why no task can point at a tag that no longer exists.
+
+Naming a tag on a task is the only way to create one in this release. The name
+is trimmed, bounded at 32 characters and refused when blank or when it carries
+control characters. Attaching a tag already on the task changes nothing and
+writes no activity line, so a double tap cannot fill the Inbox; attaching a new
+tag writes one line with the change. Tags are edited from the task screen, not
+offered as a list-row property, because a row already carries four facts and a
+tag list would crowd it at 360dp.
+
+## 2026-12-11: A project keeps several views, and one of them is current
+
+A view is still a settings object over the one task stream. The project now
+keeps a list of them. The view marked default is the one the project opens
+with, so switching views is one stored choice and reopening the project does
+not need another column or a migration. A new view copies the one in use, which
+is what "save as new" means here, and becomes current.
+
+Reset clears the filter, order, grouping and row details and keeps the layout,
+because the layout is what the person is looking at and the rest is what they
+want back to the start. A project refuses to delete its last view, since a
+screen with no view has nothing to draw, and deleting the current view makes the
+first remaining one current. All of this lives at the top of the existing view
+options sheet, because the module header has no room left at 360dp for another
+control.

@@ -28,6 +28,12 @@ interface SavedViewDao {
     )
     suspend fun findForProject(projectId: String): SavedViewEntity?
 
+    @Query(
+        "SELECT * FROM saved_views WHERE projectId = :projectId " +
+            "ORDER BY isDefault DESC, sortOrder, name",
+    )
+    suspend fun listForProject(projectId: String): List<SavedViewEntity>
+
     @Upsert
     suspend fun upsert(view: SavedViewEntity)
 

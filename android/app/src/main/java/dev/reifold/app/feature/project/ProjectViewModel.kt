@@ -65,10 +65,15 @@ class ProjectViewModel(
         val rows: List<TaskRow>,
     )
 
+    /** A saved view the project can open with. */
+    data class ViewChoice(val id: String, val name: String)
+
     data class UiState(
         val loading: Boolean = true,
         val name: String = "",
+        val viewId: String = "",
         val viewName: String = "",
+        val views: List<ViewChoice> = emptyList(),
         val layout: LayoutType = LayoutType.LIST,
         val tasks: List<TaskRow> = emptyList(),
         val totalTasks: Int = 0,
@@ -91,6 +96,10 @@ class ProjectViewModel(
         FilterFailed,
         PresentationFailed,
         DeleteFailed,
+        ViewCreateFailed,
+        ViewRenameFailed,
+        ViewResetFailed,
+        ViewDeleteFailed,
     }
 
     private val messages = MutableStateFlow<Message?>(null)
@@ -163,7 +172,9 @@ class ProjectViewModel(
         UiState(
             loading = false,
             name = project?.name.orEmpty(),
+            viewId = view?.id.orEmpty(),
             viewName = view?.name.orEmpty(),
+            views = viewList.map { ViewChoice(id = it.id, name = it.name) },
             layout = view?.layoutType ?: config.layout,
             tasks = ordered,
             totalTasks = allRows.size,
@@ -279,6 +290,70 @@ class ProjectViewModel(
 
     fun messageShown() {
         messages.value = null
+    }
+
+    /** A new view copies the one in use and becomes the one the project opens with. */
+    fun createView(name: String) {
+        viewModelScope.launch {
+            try {
+                savedViewRepository.createView(projectId, name)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.ViewCreateFailed
+            }
+        }
+    }
+
+    fun selectView(viewId: String) {
+        viewModelScope.launch {
+            try {
+                savedViewRepository.selectView(projectId, viewId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.ViewFailed
+            }
+        }
+    }
+
+    fun renameView(name: String) {
+        viewModelScope.launch {
+            try {
+                val view = savedViewRepository.ensureView(projectId)
+                savedViewRepository.renameView(view.id, name)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.ViewRenameFailed
+            }
+        }
+    }
+
+    fun resetView() {
+        viewModelScope.launch {
+            try {
+                val view = savedViewRepository.ensureView(projectId)
+                savedViewRepository.resetView(view.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.ViewResetFailed
+            }
+        }
+    }
+
+    fun deleteView() {
+        viewModelScope.launch {
+            try {
+                val view = savedViewRepository.ensureView(projectId)
+                savedViewRepository.deleteView(view.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.ViewDeleteFailed
+            }
+        }
     }
 
     /** Moves a task to the project's trash. It leaves every list until restored. */

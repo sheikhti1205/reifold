@@ -51,13 +51,19 @@ class TagRepository(
             workspaceId = task.workspaceId,
             subject = task.title,
         ) {
-            val tag = existing ?: TagEntity(
-                id = UUID.randomUUID().toString(),
-                workspaceId = task.workspaceId,
-                name = clean,
-                createdAt = clock.instant(),
-                updatedAt = clock.instant(),
-            ).also(tagDao::upsert)
+            val tag = if (existing != null) {
+                existing
+            } else {
+                val created = TagEntity(
+                    id = UUID.randomUUID().toString(),
+                    workspaceId = task.workspaceId,
+                    name = clean,
+                    createdAt = clock.instant(),
+                    updatedAt = clock.instant(),
+                )
+                tagDao.upsert(created)
+                created
+            }
             tagDao.link(TaskTagEntity(taskId = taskId, tagId = tag.id))
         }
     }

@@ -3,6 +3,7 @@ package dev.reifold.app.core.design.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -74,12 +75,22 @@ fun ViewOptionsSheet(
     initialSort: TaskSort,
     initialGroup: GroupBy,
     initialVisible: Set<TaskProperty>,
+    viewId: String,
+    views: List<ViewOption>,
+    onSelectView: (String) -> Unit,
+    onCreateView: (String) -> Unit,
+    onRenameView: (String) -> Unit,
+    onResetView: () -> Unit,
+    onDeleteView: () -> Unit,
     onApply: (TaskSort, GroupBy, Set<TaskProperty>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var sort by remember(initialSort) { mutableStateOf(initialSort) }
     var group by remember(initialGroup) { mutableStateOf(initialGroup) }
     var visible by remember(initialVisible) { mutableStateOf(initialVisible) }
+    var naming by remember { mutableStateOf<Naming?>(null) }
+    var confirmingDelete by remember { mutableStateOf(false) }
+    val currentName = views.firstOrNull { it.id == viewId }?.name.orEmpty()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -99,6 +110,44 @@ fun ViewOptionsSheet(
                 style = MaterialTheme.typography.titleLargeEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
             )
+
+            /*
+             * A project can keep several views. Picking one changes what the
+             * project opens with, which is the only thing a view selection has to
+             * mean; every view reads the same tasks.
+             */
+            SheetGroup(title = stringResource(R.string.view_saved)) {
+                views.forEach { option ->
+                    FilterChip(
+                        selected = option.id == viewId,
+                        onClick = { onSelectView(option.id) },
+                        label = { Text(option.name) },
+                    )
+                }
+            }
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                TextButton(onClick = { naming = Naming.New }) {
+                    Text(stringResource(R.string.view_new))
+                }
+                TextButton(
+                    onClick = { naming = Naming.Rename },
+                    enabled = viewId.isNotEmpty(),
+                ) {
+                    Text(stringResource(R.string.view_rename))
+                }
+                TextButton(
+                    onClick = onResetView,
+                    enabled = viewId.isNotEmpty(),
+                ) {
+                    Text(stringResource(R.string.view_reset_saved))
+                }
+                if (views.size > 1) {
+                    TextButton(onClick = { confirmingDelete = true }) {
+                        Text(stringResource(R.string.view_delete))
+                    }
+                }
+            }
 
             SheetGroup(title = stringResource(R.string.view_sort)) {
                 SortKey.entries.forEach { key ->
@@ -179,8 +228,57 @@ fun ViewOptionsSheet(
                 }
             }
         }
+
+        when (naming) {
+            Naming.New -> NameDialog(
+                title = stringResource(R.string.view_new_title),
+                label = stringResource(R.string.view_name_label),
+                confirmLabel = stringResource(R.string.action_save),
+                maxLength = VIEW_NAME_LIMIT,
+                onDismiss = { naming = null },
+                onConfirm = { name ->
+                    naming = null
+                    onCreateView(name)
+                },
+            )
+
+            Naming.Rename -> NameDialog(
+                title = stringResource(R.string.view_rename_title),
+                label = stringResource(R.string.view_name_label),
+                confirmLabel = stringResource(R.string.action_save),
+                maxLength = VIEW_NAME_LIMIT,
+                initialValue = currentName,
+                onDismiss = { naming = null },
+                onConfirm = { name ->
+                    naming = null
+                    onRenameView(name)
+                },
+            )
+
+            null -> Unit
+        }
+
+        if (confirmingDelete) {
+            ConfirmDialog(
+                title = stringResource(R.string.view_delete_title),
+                body = stringResource(R.string.view_delete_body),
+                confirmLabel = stringResource(R.string.view_delete),
+                onDismiss = { confirmingDelete = false },
+                onConfirm = {
+                    confirmingDelete = false
+                    onDeleteView()
+                },
+            )
+        }
     }
 }
+
+/** One saved view the sheet can switch to. */
+data class ViewOption(val id: String, val name: String)
+
+private enum class Naming { New, Rename }
+
+private const val VIEW_NAME_LIMIT = 40
 
 @Composable
 private fun sortKeyLabel(key: SortKey): String = stringResource(
