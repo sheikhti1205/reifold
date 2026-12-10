@@ -68,6 +68,11 @@ object Notifications {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .build()
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (error: SecurityException) {
+            // The permission can be revoked between the check and the post. A
+            // dropped reminder is better than a crash the person cannot explain.
+        }
     }
 }

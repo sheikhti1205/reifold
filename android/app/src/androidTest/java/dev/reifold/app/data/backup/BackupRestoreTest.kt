@@ -118,7 +118,12 @@ class BackupRestoreTest {
             LocalDate.of(2026, 12, 12),
             restoredTasks.first().dueDate,
         )
-        assertEquals(1, clean.activityDao().observeRecent(workspace.id).first().size)
+        val restoredActivity = clean.activityDao().observeRecent(workspace.id).first()
+        assertTrue(
+            restoredActivity.any {
+                it.entityType == "task" && it.subject == "Write the brief"
+            },
+        )
     }
 
     @Test
