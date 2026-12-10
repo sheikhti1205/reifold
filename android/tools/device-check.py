@@ -128,6 +128,38 @@ def expect_revealed(text, message):
     print(f"ok: {message}", flush=True)
 
 
+def open_task(title, message):
+    """Open a task from a list row, retrying a tap the emulator dropped.
+
+    A row tap is injected while the previous screen is still settling, and a
+    loaded emulator can swallow one without any visible change. Tapping again
+    from the list that is still on screen is harmless, so the check reads the
+    hierarchy after each tap instead of trusting the first one.
+    """
+    for attempt in range(3):
+        tap_text(title)
+        time.sleep(1)
+        tree = dump_settled()
+        if find(tree, "DETAILS") is not None:
+            print(f"ok: {message}", flush=True)
+            return tree
+    capture_failure(message)
+    raise SystemExit(f"missing {message}: {title!r}")
+
+
+def open_project(name, message):
+    """Open a project from the Work list, retrying a dropped tap."""
+    for attempt in range(3):
+        tap_text(name)
+        time.sleep(1)
+        tree = dump_settled()
+        if find(tree, "Add task") is not None:
+            print(f"ok: {message}", flush=True)
+            return tree
+    capture_failure(message)
+    raise SystemExit(f"missing {message}: {name!r}")
+
+
 def tap_navigation(label):
     """Tap the bottom navigation item, not a heading with the same text.
 
@@ -390,7 +422,7 @@ def main():
     expect("No tasks", "the project's task count")
     screenshot("08-work-new-project")
 
-    tap_text("Launch")
+    open_project("Launch", "the project's screen")
     expect("No tasks yet", "the project's empty task list")
     add_task("Write the brief", due_today=True)
     expect("Write the brief", "the added task")
@@ -411,7 +443,7 @@ def main():
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
-    tap_text("Launch")
+    open_project("Launch", "the project again")
     expect("No tasks match this filter", "the project kept its filter")
     expect("Filter (1)", "the filter control reporting one condition")
 
@@ -443,7 +475,7 @@ def main():
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
-    tap_text("Launch")
+    open_project("Launch", "the project still on the board")
     expect("BACKLOG", "the board kept the project's layout")
     tap_text("List")
     expect("Backlog", "the list layout")
@@ -485,8 +517,7 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
 
-    tap_text("Write the brief")
-    expect("DETAILS", "the task's own screen")
+    open_task("Write the brief", "the task's own screen")
     expect("Launch", "the task's project on its screen")
     expect("Backlog", "the task's status on its screen")
     expect_revealed("Archive task", "the task's archive action")
@@ -506,8 +537,8 @@ def main():
     expect("Write the brief", "the archived task in its project")
     screenshot("17-project-archived")
 
-    tap_text("Write the brief")
-    expect_revealed("Restore task", "the archived task's own screen")
+    open_task("Write the brief", "the archived task's own screen")
+    expect_revealed("Restore task", "the archived task's restore action")
     tap_text("Restore task")
     expect_revealed("Archive task", "the restored task's archive action")
 
@@ -526,8 +557,7 @@ def main():
 
     tap_navigation("Home")
     expect("Write the brief", "the restored task on Home")
-    tap_text("Write the brief")
-    expect("DETAILS", "the task screen again")
+    open_task("Write the brief", "the task screen again")
     tap_text("Backlog")
     tap_text("Done")
     expect("Done", "the task completed from its screen")

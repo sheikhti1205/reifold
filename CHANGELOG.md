@@ -140,3 +140,6 @@ the browser prototype.
 - The emulator walkthrough also archives the view options sheet, the move sheet,
   the delete confirmation and the project trash.
 - A list module draws two hundred rows and then offers the rest behind Show more, so a project holding thousands of tasks still opens quickly. The count above the list stays the whole count, and nothing is hidden from search, the board or a backup.
+- The emulator walkthrough retries a row tap the emulator dropped, and reports the
+  screen it expected rather than a section title, so a slow tap does not read as a
+  broken product.
