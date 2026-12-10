@@ -8,10 +8,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import dev.reifold.app.R
 import dev.reifold.app.core.design.components.ActionRow
 import dev.reifold.app.core.design.components.Choice
@@ -29,14 +36,17 @@ import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TextDialog
 import dev.reifold.app.core.design.components.TimeOfDayDialog
+import dev.reifold.app.core.design.components.TagDialog
 import dev.reifold.app.core.design.components.priorityLabel
 import dev.reifold.app.core.design.formatDate
 import dev.reifold.app.core.design.formatDateTime
 import dev.reifold.app.core.design.formatTime
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.repository.TaskRepository
+import dev.reifold.app.reminder.Notifications
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 
 /**
  * One task: its status, its priority, its deadline and its note. Every control
@@ -61,6 +71,34 @@ fun TaskDetailScreen(
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingPlan by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    var pickingReminderDate by rememberSaveable { mutableStateOf(false) }
+    var pickingReminderTime by rememberSaveable { mutableStateOf(false) }
+    var reminderDay by rememberSaveable { mutableStateOf<String?>(null) }
+    var tagging by rememberSaveable { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val notificationPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) pickingReminderDate = true else viewModel.reminderBlocked()
+    }
+
+    /**
+     * A reminder that cannot be posted is not saved either: the person is told
+     * now, rather than trusting a reminder the system will never show.
+     */
+    val startReminder: () -> Unit = {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        when {
+            Notifications.allowed(context) -> pickingReminderDate = true
+            !granted -> notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else -> viewModel.reminderBlocked()
+        }
+    }
     var confirmingArchive by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -102,6 +140,9 @@ fun TaskDetailScreen(
                         TaskViewModel.Message.ArchiveFailed -> R.string.task_error_archive
                         TaskViewModel.Message.RestoreFailed -> R.string.task_error_restore
                         TaskViewModel.Message.DeleteFailed -> R.string.task_error_delete
+                        TaskViewModel.Message.ReminderFailed -> R.string.task_error_reminder
+                        TaskViewModel.Message.ReminderBlocked -> R.string.task_reminder_blocked
+                        TaskViewModel.Message.TagFailed -> R.string.task_error_tag
                     },
                 ),
                 onDismiss = viewModel::messageShown,
@@ -175,6 +216,25 @@ fun TaskDetailScreen(
                             onClick = { pickingTime = true },
                         )
                     }
+                    RowSeparator()
+                    PropertyRow(
+                        label = stringResource(R.string.task_detail_reminder),
+                        value = state.reminder?.let { moment ->
+                            val local = moment.atZone(ZoneId.systemDefault())
+                            formatDateTime(local.toLocalDate(), local.toLocalTime())
+                        } ?: stringResource(R.string.task_detail_none),
+                        onClick = startReminder,
+                    )
+                    RowSeparator()
+                    PropertyRow(
+                        label = stringResource(R.string.task_detail_tags),
+                        value = if (state.tags.isEmpty()) {
+                            stringResource(R.string.task_tags_none)
+                        } else {
+                            state.tags.joinToString(", ") { it.name }
+                        },
+                        onClick = { tagging = true },
+                    )
                 }
 
                 Module(title = stringResource(R.string.task_detail_notes)) {
@@ -284,6 +344,60 @@ fun TaskDetailScreen(
                 pickingTime = false
                 viewModel.setDueTime(null)
             },
+        )
+    }
+
+    if (pickingReminderDate && task != null) {
+        val existing = state.reminder?.atZone(ZoneId.systemDefault())
+        DueDateDialog(
+            initialDate = existing?.toLocalDate() ?: task.dueDate,
+            onDismiss = { pickingReminderDate = false },
+            onConfirm = { date: LocalDate ->
+                pickingReminderDate = false
+                reminderDay = date.toString()
+                pickingReminderTime = true
+            },
+            onClear = if (state.reminder == null) {
+                null
+            } else {
+                {
+                    pickingReminderDate = false
+                    viewModel.setReminder(null)
+                }
+            },
+        )
+    }
+
+    if (pickingReminderTime && task != null) {
+        val existing = state.reminder?.atZone(ZoneId.systemDefault())
+        TimeOfDayDialog(
+            initialTime = existing?.toLocalTime(),
+            onDismiss = {
+                pickingReminderTime = false
+                reminderDay = null
+            },
+            onConfirm = { time: LocalTime ->
+                pickingReminderTime = false
+                val day = reminderDay?.let(LocalDate::parse)
+                reminderDay = null
+                if (day != null) {
+                    viewModel.setReminder(
+                        day.atTime(time).atZone(ZoneId.systemDefault()).toInstant(),
+                    )
+                }
+            },
+        )
+    }
+
+    if (tagging) {
+        TagDialog(
+            allTags = state.allTags,
+            selectedIds = state.tags.map { it.id }.toSet(),
+            onToggle = { tag, attached ->
+                if (attached) viewModel.attachTag(tag.name) else viewModel.detachTag(tag.id)
+            },
+            onCreate = viewModel::attachTag,
+            onDismiss = { tagging = false },
         )
     }
 

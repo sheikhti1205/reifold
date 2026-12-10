@@ -39,6 +39,9 @@ class TaskRepository(
 
     fun observeTask(taskId: String): Flow<TaskEntity?> = taskDao.observeTask(taskId)
 
+    /** One read for the reminder receiver, which must not trust a stale copy. */
+    suspend fun findTask(taskId: String): TaskEntity? = taskDao.find(taskId)
+
     fun observeOpenTasks(): Flow<List<TaskSummary>> = taskDao.observeOpenTasks()
 
     fun observeOverdue(today: LocalDate): Flow<List<TaskSummary>> = taskDao.observeOverdue(today)

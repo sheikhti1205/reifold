@@ -9,9 +9,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.reifold.app.ReiFoldApplication
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.local.entity.TagEntity
 import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.ReminderRepository
+import dev.reifold.app.data.repository.TagRepository
 import dev.reifold.app.data.repository.TaskRepository
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -36,6 +40,8 @@ class TaskViewModel(
     private val taskId: String,
     private val taskRepository: TaskRepository,
     private val projectRepository: ProjectRepository,
+    private val reminders: ReminderRepository,
+    private val tags: TagRepository,
 ) : ViewModel() {
 
     data class UiState(
@@ -44,12 +50,15 @@ class TaskViewModel(
         val task: TaskEntity? = null,
         val projectName: String = "",
         val statuses: List<ProjectStatusEntity> = emptyList(),
+        val reminder: Instant? = null,
+        val tags: List<TagEntity> = emptyList(),
+        val allTags: List<TagEntity> = emptyList(),
     ) {
         val statusName: String
             get() = statuses.firstOrNull { it.id == task?.statusId }?.name.orEmpty()
     }
 
-    enum class Message { UpdateFailed, ArchiveFailed, RestoreFailed, DeleteFailed }
+    enum class Message { UpdateFailed, ArchiveFailed, RestoreFailed, DeleteFailed, ReminderFailed, ReminderBlocked, TagFailed }
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -68,12 +77,18 @@ class TaskViewModel(
                 combine(
                     projectRepository.observeProject(task.projectId),
                     projectRepository.observeStatuses(task.projectId),
-                ) { project, statuses ->
+                    reminders.observePending(task.id),
+                    tags.observeTaskTags(task.id),
+                    tags.observeTags(task.workspaceId),
+                ) { project, statuses, reminder, taskTags, allTags ->
                     UiState(
                         loading = false,
                         task = task,
                         projectName = project?.name.orEmpty(),
                         statuses = statuses,
+                        reminder = reminder?.triggerAt,
+                        tags = taskTags,
+                        allTags = allTags,
                     )
                 }
             }
@@ -105,6 +120,30 @@ class TaskViewModel(
     fun setPlannedDate(date: LocalDate?) = update { taskRepository.setPlannedDate(taskId, date) }
 
     fun clearDueDate() = update { taskRepository.clearDueDate(taskId) }
+
+    /**
+     * One reminder per task. A moment in the future replaces the one already set;
+     * clearing it takes the arrangement out of the system's hands too.
+     */
+    fun setReminder(at: Instant?) = update(failure = Message.ReminderFailed) {
+        if (at == null) {
+            reminders.cancel(taskId)
+        } else {
+            reminders.schedule(taskId, at)
+        }
+    }
+
+    fun reminderBlocked() {
+        messages.value = Message.ReminderBlocked
+    }
+
+    fun attachTag(name: String) = update(failure = Message.TagFailed) {
+        tags.attach(taskId, name)
+    }
+
+    fun detachTag(tagId: String) = update(failure = Message.TagFailed) {
+        tags.detach(taskId, tagId)
+    }
 
     fun setArchived(archived: Boolean) = update(
         failure = if (archived) Message.ArchiveFailed else Message.RestoreFailed,
@@ -157,6 +196,8 @@ class TaskViewModel(
                     taskId = taskId,
                     taskRepository = application.container.taskRepository,
                     projectRepository = application.container.projectRepository,
+                    reminders = application.container.reminderRepository,
+                    tags = application.container.tagRepository,
                 )
             }
         }

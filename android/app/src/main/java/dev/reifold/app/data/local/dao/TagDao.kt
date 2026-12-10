@@ -16,6 +16,9 @@ interface TagDao {
     @Query("SELECT * FROM tags WHERE workspaceId = :workspaceId AND name = :name")
     suspend fun findByName(workspaceId: String, name: String): TagEntity?
 
+    @Query("SELECT * FROM tags WHERE id = :id")
+    suspend fun find(id: String): TagEntity?
+
     @Upsert
     suspend fun upsert(tag: TagEntity)
 
@@ -30,6 +33,9 @@ interface TagDao {
 
     @Upsert
     suspend fun link(link: TaskTagEntity)
+
+    @Query("SELECT * FROM task_tags WHERE taskId = :taskId")
+    suspend fun linksForTask(taskId: String): List<TaskTagEntity>
 
     @Query("DELETE FROM task_tags WHERE taskId = :taskId AND tagId = :tagId")
     suspend fun unlink(taskId: String, tagId: String)
