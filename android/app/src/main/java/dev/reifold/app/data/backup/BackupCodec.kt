@@ -170,7 +170,7 @@ object BackupCodec {
         if (definitionIds.duplicates() || data.customFieldValues.map { it.id }.duplicates()) {
             return BackupProblem.BrokenReferences
         }
-        if (data.customFieldValues.map { it.taskId to it.fieldDefinitionId }.duplicates()) {
+        if (data.customFieldValues.map { it.taskId to it.fieldDefinitionId }.duplicatePairs()) {
             return BackupProblem.BrokenReferences
         }
         if (data.customFieldDefinitions.any { definition ->
@@ -209,7 +209,7 @@ object BackupCodec {
 
     private fun List<String>.duplicates(): Boolean = size != toSet().size
 
-    private fun List<Pair<String, String>>.duplicates(): Boolean = size != toSet().size
+    private fun List<Pair<String, String>>.duplicatePairs(): Boolean = size != toSet().size
 
     private fun workspaceJson(item: WorkspaceEntity) = JSONObject()
         .put("id", item.id)
