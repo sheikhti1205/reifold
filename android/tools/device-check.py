@@ -8,9 +8,11 @@ of every list, restoring it from its project, completing it from its own screen,
 the project's task count, and archiving the project. It also checks back behaviour,
 that the theme, accent and density survive a process restart, that the app still
 opens at twice the text size, that search narrows the list, that quick capture opens
-from a screen header, that a board column captures a task, and that text shared from
-another app arrives in it. Screenshots are written to device-screens so the run can
-be reviewed.
+from a screen header, that a board column captures a task, that text shared from
+another app arrives in it, that a backup written through the system picker comes
+back on a clean install, and that an expanded window puts the task beside its list
+while a medium window opens it over the list. Screenshots are written to
+device-screens so the run can be reviewed.
 """
 
 import os
@@ -32,6 +34,11 @@ DESTINATIONS = [
     ("Inbox", "What changed, newest first."),
     ("You", "APPEARANCE"),
 ]
+
+# A wide window replaces the bottom bar with a rail on the left edge. At 420dpi
+# the rail is about 210px wide; anything starting further right is content.
+RAIL_DESTINATIONS = {"Home", "Work", "My Tasks", "Inbox", "You"}
+RAIL_EDGE = 300
 
 
 def adb(*args, binary=False):
@@ -128,6 +135,85 @@ def expect_revealed(text, message):
     print(f"ok: {message}", flush=True)
 
 
+def tap_enabled(text):
+    """Tap the first control with this text or description that is not disabled."""
+    tree = dump_settled()
+    for node in tree.iter("node"):
+        label = text_of(node)
+        if label != text and (node.get("content-desc") or "") != text:
+            continue
+        if node.get("enabled", "true") != "true":
+            continue
+        point = centre(node)
+        if point is None:
+            continue
+        adb("shell", "input", "tap", str(point[0]), str(point[1]))
+        time.sleep(0.8)
+        return True
+    return False
+
+
+def open_roots():
+    """Open the folder drawer of a system file picker."""
+    tree = dump_settled()
+    for node in tree.iter("node"):
+        if "Show roots" in (node.get("content-desc") or "") and centre(node):
+            tap_node(node)
+            time.sleep(0.8)
+            return True
+    return False
+
+
+def choose_downloads():
+    """Steer a system file picker to Downloads, opening the drawer if needed."""
+    if tap_enabled("Downloads"):
+        time.sleep(0.8)
+        return True
+    if open_roots() and tap_enabled("Downloads"):
+        time.sleep(0.8)
+        return True
+    return False
+
+
+def save_backup():
+    """Finish the create-document picker, placing the file in Downloads."""
+    for _ in range(5):
+        if tap_enabled("Save"):
+            return
+        choose_downloads()
+    capture_failure("the save picker")
+    raise SystemExit("could not save the backup file")
+
+
+def backup_files():
+    """The backup files already in Downloads, newest listing first."""
+    listing = adb("shell", "ls", "/sdcard/Download")
+    return [
+        line.strip()
+        for line in listing.splitlines()
+        if line.strip().startswith("reifold-backup-")
+    ]
+
+
+def open_backup():
+    """Pick the newest backup file from the system open-document picker."""
+    for _ in range(5):
+        tree = dump_settled()
+        for node in tree.iter("node"):
+            label = text_of(node)
+            if not label.startswith("reifold-backup-"):
+                continue
+            if node.get("enabled", "true") != "true" or centre(node) is None:
+                continue
+            x, y, _ = centre(node)
+            adb("shell", "input", "tap", str(x), str(y))
+            time.sleep(1)
+            return
+        choose_downloads()
+    capture_failure("the restore picker")
+    raise SystemExit("could not choose the backup file in the restore picker")
+
+
 def open_task(title, message):
     """Open a task from a list row, retrying a tap the emulator dropped.
 
@@ -193,6 +279,41 @@ def navigation_selected(label):
     return False
 
 
+def node_bounds(node):
+    found = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if not found:
+        return None
+    return tuple(map(int, found.groups()))
+
+
+def rail_labels(tree):
+    """The destinations a wide window keeps in its rail, not in a bottom bar."""
+    return [
+        node for node in tree.iter("node")
+        if text_of(node) in RAIL_DESTINATIONS
+        and node_bounds(node) is not None
+        and node_bounds(node)[0] < RAIL_EDGE
+    ]
+
+
+def tap_rail(label):
+    """Tap a destination in the rail that a wide window puts on the left edge."""
+    for _ in range(3):
+        tree = dump_settled()
+        candidates = [
+            node for node in matches(tree, label)
+            if node_bounds(node) is not None and node_bounds(node)[0] < RAIL_EDGE
+        ]
+        if not candidates:
+            raise SystemExit(f"could not find {label!r} in the rail")
+        point = centre(candidates[0])
+        adb("shell", "input", "tap", str(point[0]), str(point[1]))
+        time.sleep(1.5)
+        if navigation_selected(label):
+            return
+    raise SystemExit(f"the {label!r} destination did not open from the rail")
+
+
 def reveal(text, attempts=8):
     """Return a dump that contains the text, scrolling down if needed."""
     tree = dump_settled()
@@ -209,6 +330,7 @@ def tap_text(text):
     tree = reveal(text)
     node = find(tree, text)
     if node is None or centre(node) is None:
+        capture_failure(f"missing {text}")
         raise SystemExit(f"could not find {text!r} to tap")
     x, y, _ = centre(node)
     adb("shell", "input", "tap", str(x), str(y))
@@ -219,6 +341,7 @@ def tap_desc(description):
     tree = dump_settled()
     node = find_desc(tree, description)
     if node is None or centre(node) is None:
+        capture_failure(f"missing {description}")
         raise SystemExit(f"could not find {description!r} to tap")
     x, y, _ = centre(node)
     adb("shell", "input", "tap", str(x), str(y))
@@ -369,6 +492,12 @@ def main():
         expect(proof, label)
         screenshot(f"0{index}-{label.lower().replace(' ', '-')}")
 
+    tap_text("AMOLED")
+    if not checked("AMOLED"):
+        raise SystemExit("the AMOLED theme was not selected")
+    print("ok: AMOLED theme selected")
+    screenshot("05b-you-amoled")
+
     tap_text("Dark")
     if not checked("Charcoal surfaces"):
         raise SystemExit("the dark theme was not selected")
@@ -501,8 +630,8 @@ def main():
     tap_desc("New task")
     expect("New task", "the capture dialog")
     screenshot("14b-quick-capture")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(1)
+    tap_text("Cancel")
+    expect("Write the brief", "Home after closing capture")
 
     adb(
         "shell", "am", "start", "-W",
@@ -514,8 +643,8 @@ def main():
     time.sleep(1.5)
     expect("Shared-brief", "the text shared from another app")
     screenshot("14c-shared-capture")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(1)
+    tap_text("Cancel")
+    expect("Write the brief", "Home after closing the shared capture")
 
     open_task("Write the brief", "the task's own screen")
     expect("Launch", "the task's project on its screen")
@@ -555,8 +684,24 @@ def main():
     expect("Backlog", "the restored task back in the project")
     screenshot("18-project-restored")
 
+    # The snapshot is taken while the task is open and its project active, so the
+    # restore at the end can show the file's state rather than the screen it left.
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    tap_navigation("You")
+    tap_text("Back up")
+    time.sleep(1.5)
+    screenshot("18d-save-picker")
+    save_backup()
+    expect("Backup saved.", "the backup written through the system picker")
+    backups = backup_files()
+    if not backups:
+        raise SystemExit("the backup file is not in Downloads")
+    print(f"ok: the backup file is on the device: {backups[-1]}", flush=True)
+    screenshot("18e-backup-saved")
+
     tap_navigation("Home")
-    expect("Write the brief", "the restored task on Home")
+    expect("Write the brief", "the task still open on Home")
     open_task("Write the brief", "the task screen again")
     tap_text("Backlog")
     tap_text("Done")
@@ -590,6 +735,86 @@ def main():
     expect("Archived", "the archive in the activity list")
     screenshot("22-inbox")
 
+    # The Phase 1 gate asks for a backup restored on a clean install, so the app is
+    # wiped, its empty state is read, and only then is the file applied. The snapshot
+    # was taken with the task open, so a task that comes back open is the file's
+    # state and not the state the device was in before the wipe.
+    adb("shell", "pm", "clear", PACKAGE)
+    launch()
+    tap_navigation("Work")
+    expect("No projects yet", "the clean install starts empty")
+    tap_navigation("You")
+    tap_text("Restore")
+    time.sleep(1.5)
+    screenshot("23-restore-picker")
+    open_backup()
+    expect("Restore this backup?", "the restore confirmation")
+    screenshot("23b-restore-confirm")
+    tap_text("Replace and restore")
+    expect("Restored. Everything from the file is now on this device.", "the backup applied")
+    screenshot("23c-restored")
+
+    tap_navigation("Home")
+    expect("Write the brief", "the task from the file, open again")
+    tap_navigation("Work")
+    expect("Launch", "the project from the file")
+    expect("1 task", "the restored project's task count")
+    screenshot("23d-restored-project")
+
+    # An expanded window moves the destinations into a rail and keeps the list
+    # while a task is open, so the task sits beside it instead of over it. A
+    # medium window has the rail but not the room for two panes, so the task
+    # still opens over the list.
+    adb("shell", "wm", "size", "2400x2560")
+    time.sleep(1.5)
+    tree = dump_settled()
+    if not rail_labels(tree):
+        capture_failure("the navigation rail")
+        raise SystemExit("the expanded window did not show the navigation rail")
+    print("ok: the expanded window shows its destinations in a rail", flush=True)
+    screenshot("24-expanded-list")
+
+    tap_rail("Work")
+    expect("Launch", "the project at an expanded width")
+    open_project("Launch", "the project list at an expanded width")
+    open_task("Write the brief", "the task beside its list")
+    tree = dump_settled()
+    if find(tree, "Add task") is None:
+        capture_failure("the list beside the task")
+        raise SystemExit("the expanded window replaced the list instead of keeping it")
+    print("ok: the task opens beside the list at an expanded width", flush=True)
+    screenshot("24b-expanded-task-pane")
+
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    if find(dump_settled(), "DETAILS") is not None:
+        capture_failure("the supporting pane closed")
+        raise SystemExit("back did not close the supporting pane")
+    print("ok: back closes the supporting pane and keeps the list", flush=True)
+
+    adb("shell", "wm", "size", "1600x2560")
+    time.sleep(1.5)
+    tree = dump_settled()
+    if not rail_labels(tree):
+        capture_failure("the navigation rail at a medium width")
+        raise SystemExit("the medium window did not show the navigation rail")
+    open_task("Write the brief", "the task at a medium width")
+    if find(dump_settled(), "Add task") is not None:
+        capture_failure("the medium width layout")
+        raise SystemExit("the medium window split instead of opening the task over the list")
+    print("ok: the medium window keeps the rail and opens the task over the list", flush=True)
+    screenshot("25-medium-task")
+
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    adb("shell", "wm", "size", "reset")
+    time.sleep(1.5)
+
+    tap_navigation("You")
+    reveal("About")
+    expect("About", "the You screen's about section")
+    screenshot("26-you-about")
+
     tap_navigation("Home")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
@@ -597,7 +822,7 @@ def main():
         raise SystemExit("back did not leave the app from Home")
     print("ok: back returns Home, then leaves the app")
 
-    print("PASS: shell, project, task, filter and activity checks")
+    print("PASS: shell, project, task, filter, activity and backup checks")
 
 
 if __name__ == "__main__":

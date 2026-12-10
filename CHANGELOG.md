@@ -158,3 +158,7 @@ the browser prototype.
   instead of replacing it, so the list keeps its place and the next task is one
   tap away. A medium window keeps the rail and opens the task over the list.
 
+- The device walkthrough covers the AMOLED theme, the navigation rail, the
+  supporting pane, a medium window and the About section, and archives each. It
+  closes capture with Cancel instead of back, so a hidden keyboard cannot swallow
+  the dismissal, and it leaves a screenshot when a text it needs is missing.
