@@ -10,9 +10,12 @@ import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.BackupRepository
 import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.ReminderRepository
 import dev.reifold.app.data.repository.SavedViewRepository
+import dev.reifold.app.data.repository.TagRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
+import dev.reifold.app.reminder.AlarmReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -61,6 +64,17 @@ class AppContainer(context: Context) {
 
     val activityRepository = ActivityRepository(database.activityDao())
 
+    val reminderRepository = ReminderRepository(
+        reminderDao = database.reminderDao(),
+        scheduler = AlarmReminderScheduler(applicationContext),
+    )
+
+    val tagRepository = TagRepository(
+        tagDao = database.tagDao(),
+        taskDao = database.taskDao(),
+        activity = activityRecorder,
+    )
+
     val backupRepository = BackupRepository(
         backupDao = database.backupDao(),
         transactor = RoomTransactor(database),
@@ -68,7 +82,10 @@ class AppContainer(context: Context) {
 
     /** Creates the personal workspace before any screen asks for its projects. */
     fun start() {
-        scope.launch { workspaceRepository.ensurePersonalWorkspace() }
+        scope.launch {
+            workspaceRepository.ensurePersonalWorkspace()
+            reminderRepository.reschedulePending()
+        }
     }
 
     private fun defaultStatuses(): List<DefaultStatus> = listOf(

@@ -14,6 +14,18 @@ interface ReminderDao {
     @Query("SELECT * FROM reminders WHERE taskId = :taskId ORDER BY triggerAt")
     fun observeForTask(taskId: String): Flow<List<ReminderEntity>>
 
+    @Query("SELECT * FROM reminders WHERE taskId = :taskId ORDER BY triggerAt")
+    suspend fun forTask(taskId: String): List<ReminderEntity>
+
+    @Query("SELECT * FROM reminders WHERE id = :id")
+    suspend fun find(id: String): ReminderEntity?
+
+    @Query("SELECT * FROM reminders WHERE state = 'PENDING' ORDER BY triggerAt")
+    suspend fun pending(): List<ReminderEntity>
+
+    @Query("DELETE FROM reminders WHERE id = :id")
+    suspend fun delete(id: String)
+
     @Query(
         "SELECT * FROM reminders WHERE state = 'PENDING' AND triggerAt <= :now ORDER BY triggerAt",
     )
