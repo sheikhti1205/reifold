@@ -73,6 +73,7 @@
     <string name="project_trash_deleted_on">Deleted %1$s</string>
     <string name="project_trash_delete_forever">Delete forever</string>
     <string name="task_delete">Delete</string>
+    <string name="task_delete_confirm">Move to trash</string>
     <string name="task_delete_title">Move this task to the trash?</string>
     <string name="task_delete_body">It leaves every list and waits in the project trash until you restore it or delete it forever.</string>
     <string name="task_purge_title">Delete this task forever?</string>
@@ -110,6 +111,7 @@
 
     <string name="project_tasks">Tasks</string>
     <string name="project_add_task">Add task</string>
+    <string name="board_add_task">Add a task to %1$s</string>
     <string name="project_task_title">Title</string>
     <string name="project_add">Add</string>
     <string name="project_loading">Loading tasks</string>

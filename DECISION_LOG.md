@@ -426,3 +426,18 @@ At 600dp and wider they sit in a rail in a Row, so the content starts beside it.
 The choice is a window-size rule rather than an adaptive calculation, so the two
 parts of the shell cannot disagree. The navigation suite dependency leaves the
 build with the component that needed it.
+## 2026-12-11: Capture starts from the count it belongs to
+
+The board's columns each carry an add control, so a card is created in the status
+it was drawn under instead of being created and then moved. The control is absent
+from a finished column, because new work belongs on an open one, and the view
+model refuses a finished target even if a caller names one.
+
+A list module ends with an Add task row, which is the same action as the module
+header without leaving the scroll position. The project names both entry points
+with one label, so the two cannot drift apart in wording.
+
+The delete confirmation now says Move to trash rather than repeating Delete.
+Delete is the row that starts the action and the dialog's button was the same
+word in the same place; naming the destination is clearer and leaves one
+unmistakable control on screen.

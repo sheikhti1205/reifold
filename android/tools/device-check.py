@@ -8,8 +8,9 @@ of every list, restoring it from its project, completing it from its own screen,
 the project's task count, and archiving the project. It also checks back behaviour,
 that the theme, accent and density survive a process restart, that the app still
 opens at twice the text size, that search narrows the list, that quick capture opens
-from a screen header, and that text shared from another app arrives in it.
-Screenshots are written to device-screens so the run can be reviewed.
+from a screen header, that a board column captures a task, and that text shared from
+another app arrives in it. Screenshots are written to device-screens so the run can
+be reviewed.
 """
 
 import os
@@ -422,6 +423,24 @@ def main():
     expect("Write the brief", "the task on the board")
     screenshot("12-project-board")
 
+    tap_desc("View options")
+    expect("Sort", "the view options sheet")
+    screenshot("12c-view-options")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+
+    tap_desc("Move Write the brief")
+    expect("Move task", "the move sheet")
+    screenshot("12d-move-sheet")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+
+    tap_desc("Add a task to Backlog")
+    expect("Title", "the board column's capture dialog")
+    screenshot("12b-board-column-capture")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     tap_text("Launch")
@@ -491,9 +510,18 @@ def main():
     expect_revealed("Restore task", "the archived task's own screen")
     tap_text("Restore task")
     expect_revealed("Archive task", "the restored task's archive action")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+
+    tap_text("Delete")
+    expect("Move this task to the trash?", "the delete confirmation")
+    screenshot("18b-task-delete")
+    tap_text("Move to trash")
     time.sleep(1)
-    expect("Backlog", "the restored task back in its project")
+    expect("TRASH", "the project's trash module")
+    expect("Write the brief", "the task waiting in the trash")
+    screenshot("18c-project-trash")
+    tap_text("Restore task")
+    time.sleep(1)
+    expect("Backlog", "the restored task back in the project")
     screenshot("18-project-restored")
 
     tap_navigation("Home")

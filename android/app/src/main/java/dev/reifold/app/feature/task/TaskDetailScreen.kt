@@ -556,7 +556,7 @@ fun TaskDetailScreen(
         ConfirmDialog(
             title = stringResource(R.string.task_delete_title),
             body = stringResource(R.string.task_delete_body),
-            confirmLabel = stringResource(R.string.task_delete),
+            confirmLabel = stringResource(R.string.task_delete_confirm),
             onDismiss = { confirmingDelete = false },
             onConfirm = {
                 confirmingDelete = false

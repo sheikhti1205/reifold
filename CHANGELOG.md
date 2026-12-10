@@ -132,3 +132,10 @@ the browser prototype.
 - Interface copy rules in `docs/CONTENT.md`, checked in CI.
 - Design system documented in `docs/DESIGN.md`.
 - Navigation sits beside the content: a bottom bar on phones and a rail from 600dp, so the last row of every screen stays reachable.
+- A task is captured from every entry point the product names: the Home and My
+  Tasks headers, a project's list row, each open board column, and text shared
+  from another app. A finished board column offers no add control.
+- The delete confirmation says Move to trash, so the row that starts the action
+  and the button that finishes it no longer share one word.
+- The emulator walkthrough also archives the view options sheet, the move sheet,
+  the delete confirmation and the project trash.

@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.ActionRow
 import dev.reifold.app.core.design.components.FilterButton
 import dev.reifold.app.core.design.components.FilterSheet
 import dev.reifold.app.core.design.components.FilterStatus
@@ -84,6 +85,7 @@ fun ProjectScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
+    var addingStatusId by rememberSaveable { mutableStateOf<String?>(null) }
     var filtering by rememberSaveable { mutableStateOf(false) }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
     var purging by rememberSaveable { mutableStateOf<String?>(null) }
@@ -91,7 +93,12 @@ fun ProjectScreen(
 
     val addAction: (@Composable () -> Unit)? = if (state.canAddTask) {
         {
-            TextButton(onClick = { adding = true }) {
+            TextButton(
+                onClick = {
+                    addingStatusId = null
+                    adding = true
+                },
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_add),
                     contentDescription = null,
@@ -223,6 +230,16 @@ fun ProjectScreen(
                             onOpen = openTask,
                             onToggle = viewModel::toggle,
                         )
+                        if (state.canAddTask) {
+                            RowSeparator()
+                            ActionRow(
+                                label = stringResource(R.string.project_add_task),
+                                onClick = {
+                                    addingStatusId = null
+                                    adding = true
+                                },
+                            )
+                        }
                     }
 
                     else -> {
@@ -265,6 +282,10 @@ fun ProjectScreen(
                             onOpen = openTask,
                             onToggle = viewModel::toggle,
                             onMove = { movingTaskId = it.id },
+                            onAdd = { statusId ->
+                                addingStatusId = statusId
+                                adding = true
+                            },
                         )
                     }
                 }
@@ -313,7 +334,8 @@ fun ProjectScreen(
                 onDismiss = { adding = false },
                 onConfirm = { title, dueDate ->
                     adding = false
-                    viewModel.addTask(title, dueDate)
+                    viewModel.addTask(title, dueDate, addingStatusId)
+                    addingStatusId = null
                 },
             )
         }
@@ -474,7 +496,8 @@ private fun TrashRow(
     }
 }
 
-/** What a group is called, in the words the rest of the app uses for it. */@Composable
+/** What a group is called, in the words the rest of the app uses for it. */
+@Composable
 private fun groupLabel(key: TaskGroupKey, statusNames: Map<String, String>): String = when (key) {
     TaskGroupKey.All -> stringResource(R.string.project_tasks)
     is TaskGroupKey.Status -> statusNames[key.id].orEmpty()

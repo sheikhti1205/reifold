@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.reifold.app.R
@@ -43,6 +46,7 @@ fun ProjectBoard(
     onOpen: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
     onMove: (TaskEntity) -> Unit,
+    onAdd: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -57,6 +61,7 @@ fun ProjectBoard(
                         onOpen = onOpen,
                         onToggle = onToggle,
                         onMove = onMove,
+                        onAdd = onAdd,
                         showEmptyBody = false,
                     )
                 }
@@ -74,6 +79,7 @@ fun ProjectBoard(
                         onOpen = onOpen,
                         onToggle = onToggle,
                         onMove = onMove,
+                        onAdd = onAdd,
                         showEmptyBody = true,
                         modifier = Modifier.width(ColumnWidth),
                     )
@@ -89,16 +95,34 @@ private fun BoardSection(
     onOpen: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
     onMove: (TaskEntity) -> Unit,
+    onAdd: (String) -> Unit,
     showEmptyBody: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val addAction: (@Composable () -> Unit)? = if (column.canAdd) {
+        {
+            IconButton(onClick = { onAdd(column.id) }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_add),
+                    contentDescription = stringResource(R.string.board_add_task, column.name),
+                )
+            }
+        }
+    } else {
+        null
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         if (column.rows.isEmpty() && !showEmptyBody) {
-            SectionHeader(title = column.name, detail = column.rows.size.toString())
+            SectionHeader(
+                title = column.name,
+                detail = column.rows.size.toString(),
+                action = addAction,
+            )
         } else {
             Module(
                 title = column.name,
                 detail = column.rows.size.toString(),
+                action = addAction,
             ) {
                 if (column.rows.isEmpty()) {
                     Text(

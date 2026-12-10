@@ -55,8 +55,11 @@ class ProjectViewModel(
 
     /** One status column of the board, in the order the project lists its statuses. */
     data class BoardColumn(
+        val id: String,
         val name: String,
         val rows: List<TaskRow>,
+        /** A finished column collects completed work; new work goes to an open one. */
+        val canAdd: Boolean,
     )
 
     /** A section of the grouped list: what it is, and the rows inside it. */
@@ -180,7 +183,12 @@ class ProjectViewModel(
             tasks = ordered,
             totalTasks = allRows.size,
             columns = visibleStatuses.map { status ->
-                BoardColumn(name = status.name, rows = byStatus[status.id].orEmpty())
+                BoardColumn(
+                    id = status.id,
+                    name = status.name,
+                    rows = byStatus[status.id].orEmpty(),
+                    canAdd = status.category != StatusCategory.DONE,
+                )
             },
             groups = groups.map { (key, groupRows) -> TaskGroup(key = key, rows = groupRows) },
             archived = archivedTasks.map { task ->
@@ -202,13 +210,20 @@ class ProjectViewModel(
         initialValue = UiState(),
     )
 
-    fun addTask(title: String, dueDate: LocalDate?) {
-        val statusId = statuses.value.firstOrNull()?.id ?: return
+    /**
+     * Add a task, into [statusId] when the caller named one and into the project's
+     * first open status otherwise. A finished status is never chosen for new work.
+     */
+    fun addTask(title: String, dueDate: LocalDate?, statusId: String? = null) {
+        val statusList = statuses.value
+        val open = statusList.firstOrNull { it.category != StatusCategory.DONE }
+        val target = statusId?.let { id -> statusList.firstOrNull { it.id == id } } ?: open ?: return
+        if (target.category == StatusCategory.DONE) return
         viewModelScope.launch {
             try {
                 taskRepository.createTask(
                     projectId = projectId,
-                    statusId = statusId,
+                    statusId = target.id,
                     title = title,
                     dueDate = dueDate,
                 )
