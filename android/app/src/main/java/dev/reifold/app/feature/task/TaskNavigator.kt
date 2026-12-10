@@ -1,22 +1,42 @@
 package dev.reifold.app.feature.task
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 
+/** The width at which a task sits beside its list instead of replacing it. */
+private val SupportingPaneBreakpoint = 840.dp
+
+/** The room the detail keeps beside the list. The list keeps at least 360dp. */
+private val SupportingPaneWidth = 400.dp
+
 /**
  * Opens one task over the screen that called it. Back returns to that screen, so
  * a task opened from Home, My Tasks or a project always leaves the way it came.
+ *
+ * An expanded window keeps the list in place and puts the task beside it, so the
+ * next task is one tap away and the list does not lose its scroll position. A
+ * phone, and a medium window where the shell has already given room to its rail,
+ * still opens the task over the list.
  */
 @Composable
 fun TaskNavigator(
@@ -29,25 +49,61 @@ fun TaskNavigator(
         taskId = null
     }
 
+    // The breakpoint is the window, not the room left beside the rail: the shell
+    // gives up 80dp to the rail, and the list must still keep 360dp.
+    val beside = LocalConfiguration.current.screenWidthDp >= SupportingPaneBreakpoint.value
     val open = taskId
-    if (open == null) {
+    if (beside) {
+        Row(modifier = modifier.fillMaxSize()) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                content { id -> taskId = id }
+            }
+            if (open != null) {
+                VerticalDivider(modifier = Modifier.fillMaxHeight())
+                key(open) {
+                    TaskDetailHost(
+                        taskId = open,
+                        onBack = { taskId = null },
+                        modifier = Modifier.width(SupportingPaneWidth).fillMaxHeight(),
+                    )
+                }
+            }
+        }
+    } else if (open == null) {
         content { id -> taskId = id }
     } else {
-        // The detail keeps its own store, so closing a task takes its view model
-        // with it. On the activity's store the model outlived the screen, and a
-        // task deleted and then restored carried its deleted flag into the next
-        // open, where the screen closed itself again before it could be read.
-        val owner = remember(open) { TaskStoreOwner() }
-        DisposableEffect(owner) {
-            onDispose { owner.viewModelStore.clear() }
-        }
-        CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
-            TaskDetailScreen(
+        key(open) {
+            TaskDetailHost(
                 taskId = open,
                 onBack = { taskId = null },
-                modifier = modifier,
+                modifier = modifier.fillMaxSize(),
             )
         }
+    }
+}
+
+/**
+ * The task screen with a view model store of its own. Closing the task takes the
+ * model with it. On the activity's store the model outlived the screen, and a
+ * task deleted and then restored carried its deleted flag into the next open,
+ * where the screen closed itself again before it could be read.
+ */
+@Composable
+private fun TaskDetailHost(
+    taskId: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val owner = remember(taskId) { TaskStoreOwner() }
+    DisposableEffect(owner) {
+        onDispose { owner.viewModelStore.clear() }
+    }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner) {
+        TaskDetailScreen(
+            taskId = taskId,
+            onBack = onBack,
+            modifier = modifier,
+        )
     }
 }
 

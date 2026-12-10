@@ -154,3 +154,7 @@ the browser prototype.
 - A task deleted and then restored from the trash opens normally. The task screen
   kept its view model after closing, so the reopened task still believed it had been
   deleted and closed itself at once.
+- An expanded window keeps Home, My Tasks or a project list beside the open task
+  instead of replacing it, so the list keeps its place and the next task is one
+  tap away. A medium window keeps the rail and opens the task over the list.
+

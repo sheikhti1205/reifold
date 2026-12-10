@@ -491,3 +491,14 @@ trash and then opens the same task again.
 The navigator now keeps a store for the one task on screen and clears it when the
 screen closes. A reopened task starts from its own record, and the models of tasks
 visited earlier are not kept for the life of the process.
+## 2026-12-11: A task sits beside its list on an expanded window
+
+The design record asked for a supporting pane from 600dp. At 600dp the shell has
+already given about 80dp to its navigation rail, so a 400dp pane would leave the
+list about 120dp, narrower than any phone. The pane therefore starts at 840dp,
+where a 400dp pane still leaves the list at least 360dp. Between 600 and 839dp the
+rail stays and the task opens over the list, which is the same shape a phone uses.
+
+The breakpoint reads the window width, not the width left after the rail, so the
+rail cannot eat into the list's minimum. The list stays composed while the pane is
+open, so its scroll position and its own state survive opening and closing a task.
