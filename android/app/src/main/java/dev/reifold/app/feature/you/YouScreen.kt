@@ -362,7 +362,7 @@ private fun DataSection(
                         viewModel.restore(restoreUri)
                     },
                 ) {
-                    Text(stringResource(R.string.you_restore))
+                    Text(stringResource(R.string.you_restore_confirm))
                 }
             },
             dismissButton = {

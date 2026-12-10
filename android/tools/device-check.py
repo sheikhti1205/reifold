@@ -223,7 +223,7 @@ def open_task(title, message):
     hierarchy after each tap instead of trusting the first one.
     """
     for attempt in range(3):
-        tap_text(title)
+        tap_text_here(title)
         time.sleep(1)
         tree = dump_settled()
         if find(tree, "DETAILS") is not None:
@@ -236,7 +236,7 @@ def open_task(title, message):
 def open_project(name, message):
     """Open a project from the Work list, retrying a dropped tap."""
     for attempt in range(3):
-        tap_text(name)
+        tap_text_here(name)
         time.sleep(1)
         tree = dump_settled()
         if find(tree, "Add task") is not None:
@@ -337,6 +337,22 @@ def tap_text(text):
     time.sleep(0.8)
 
 
+def tap_text_here(text):
+    """Tap text that is already on screen, without a scroll that hides the evidence.
+
+    A row the walkthrough just read has to be reachable without moving the screen.
+    Scrolling for it would turn a lost screen into a lost screen plus a swipe.
+    """
+    tree = dump_settled()
+    node = find(tree, text)
+    if node is None or centre(node) is None:
+        capture_failure(f"missing {text}")
+        raise SystemExit(f"could not find {text!r} to tap")
+    x, y, _ = centre(node)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(0.8)
+
+
 def tap_desc(description):
     tree = dump_settled()
     node = find_desc(tree, description)
@@ -380,11 +396,21 @@ def capture_failure(message):
     print("visible text: " + " | ".join(texts), flush=True)
     screenshot(f"failure-{name}")
 
-    logcat = adb("logcat", "-d", "-t", "500")
+    logcat = adb("logcat", "-d", "-t", "4000")
+    crash = adb("logcat", "-d", "-b", "crash", "-t", "400")
+    exits = adb("shell", "dumpsys", "activity", "exit-info", PACKAGE)
     with open(os.path.join(OUT, f"failure-{name}-logcat.txt"), "w", encoding="utf-8") as handle:
         handle.write(logcat)
+        handle.write("\n\n=== crash buffer ===\n")
+        handle.write(crash)
+        handle.write("\n\n=== exit info ===\n")
+        handle.write(exits)
     print("logcat tail:", flush=True)
     print("\n".join(logcat.strip().splitlines()[-40:]), flush=True)
+    print("crash buffer:", flush=True)
+    print("\n".join(crash.strip().splitlines()[-40:]), flush=True)
+    print("exit info:", flush=True)
+    print("\n".join(exits.strip().splitlines()[-40:]), flush=True)
 
 
 def resumed_activity():
