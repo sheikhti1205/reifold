@@ -19,21 +19,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import dev.reifold.app.R
 import dev.reifold.app.core.design.formatDate
+import dev.reifold.app.core.design.formatDateTime
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.view.TaskProperty
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * The line under a task's title: the project or status it belongs to, with its
  * deadline when it has one.
  */
 @Composable
-fun taskMeta(context: String, dueDate: LocalDate?): String =
+fun taskMeta(context: String, dueDate: LocalDate?, dueTime: LocalTime? = null): String =
     if (dueDate == null) {
         context
     } else {
-        stringResource(R.string.task_meta_due, context, formatDate(dueDate))
+        stringResource(R.string.task_meta_due, context, formatDateTime(dueDate, dueTime))
     }
 
 /**
@@ -45,6 +47,7 @@ fun taskMeta(context: String, dueDate: LocalDate?): String =
 fun taskMetaLine(
     status: String,
     dueDate: LocalDate?,
+    dueTime: LocalTime? = null,
     priority: Priority,
     hasNote: Boolean,
     visible: Set<TaskProperty>,
@@ -54,7 +57,7 @@ fun taskMetaLine(
         parts += status
     }
     if (TaskProperty.DUE_DATE in visible && dueDate != null) {
-        parts += stringResource(R.string.task_due_value, formatDate(dueDate))
+        parts += stringResource(R.string.task_due_value, formatDateTime(dueDate, dueTime))
     }
     if (TaskProperty.PRIORITY in visible && priority != Priority.NONE) {
         parts += priorityLabel(priority)

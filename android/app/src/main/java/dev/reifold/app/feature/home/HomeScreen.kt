@@ -63,7 +63,7 @@ fun HomeScreen(
                         }
                         TaskRow(
                             title = row.task.title,
-                            meta = taskMeta(row.projectName, row.task.dueDate),
+                            meta = taskMeta(row.projectName, row.task.dueDate, row.task.dueTime),
                             completed = false,
                             onOpen = { openTask(row.task.id) },
                             onToggle = null,

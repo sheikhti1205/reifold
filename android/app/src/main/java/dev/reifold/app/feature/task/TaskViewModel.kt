@@ -13,6 +13,8 @@ import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.TaskRepository
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,6 +93,18 @@ class TaskViewModel(
     fun setPriority(priority: Priority) = update { taskRepository.setPriority(taskId, priority) }
 
     fun setDueDate(dueDate: LocalDate?) = update { taskRepository.setDueDate(taskId, dueDate) }
+
+    fun setDueTime(time: LocalTime?) = update {
+        taskRepository.setDueTime(
+            taskId = taskId,
+            dueTime = time,
+            timeZoneId = time?.let { ZoneId.systemDefault().id },
+        )
+    }
+
+    fun setPlannedDate(date: LocalDate?) = update { taskRepository.setPlannedDate(taskId, date) }
+
+    fun clearDueDate() = update { taskRepository.clearDueDate(taskId) }
 
     fun setArchived(archived: Boolean) = update(
         failure = if (archived) Message.ArchiveFailed else Message.RestoreFailed,

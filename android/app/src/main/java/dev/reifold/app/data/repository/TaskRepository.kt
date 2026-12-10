@@ -268,6 +268,60 @@ class TaskRepository(
     }
 
     /**
+     * The time and the zone are written together, because a time without a zone
+     * means different moments in different places and the reminder has to know
+     * which one the person chose.
+     */
+    suspend fun setDueTime(taskId: String, dueTime: LocalTime?, timeZoneId: String?) {
+        require((dueTime == null) == (timeZoneId == null)) {
+            "A timed deadline needs both a time and a time zone"
+        }
+        val task = requireTask(taskId)
+        if (dueTime == task.dueTime && timeZoneId == task.timeZoneId) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.setDueTime(taskId, dueTime, timeZoneId, clock.instant())
+        }
+    }
+
+    /** My Day is a planned date, stored on the one task record and read by Home. */
+    suspend fun setPlannedDate(taskId: String, plannedDate: LocalDate?) {
+        val task = requireTask(taskId)
+        if (plannedDate == task.plannedDate) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.setPlannedDate(taskId, plannedDate, clock.instant())
+        }
+    }
+
+    /** Clearing a deadline clears its time too, because a time cannot outlive its day. */
+    suspend fun clearDueDate(taskId: String) {
+        val task = requireTask(taskId)
+        if (task.dueDate == null && task.dueTime == null) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            val now = clock.instant()
+            taskDao.setDueDate(taskId, null, now)
+            taskDao.setDueTime(taskId, null, null, now)
+        }
+    }
+
+    /**
      * Moving a task into a done status completes it, and moving it out clears the
      * completion. Status and completion time therefore never disagree, whichever
      * control the user reached for.

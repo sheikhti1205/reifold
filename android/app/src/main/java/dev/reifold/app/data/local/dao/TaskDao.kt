@@ -8,6 +8,7 @@ import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.model.TaskSummary
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -124,6 +125,13 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET dueDate = :dueDate, updatedAt = :at WHERE id = :id")
     suspend fun setDueDate(id: String, dueDate: LocalDate?, at: Instant)
+
+    /** A timed deadline stores its time and the zone it was chosen in, or neither. */
+    @Query("UPDATE tasks SET dueTime = :dueTime, timeZoneId = :timeZoneId, updatedAt = :at WHERE id = :id")
+    suspend fun setDueTime(id: String, dueTime: LocalTime?, timeZoneId: String?, at: Instant)
+
+    @Query("UPDATE tasks SET plannedDate = :plannedDate, updatedAt = :at WHERE id = :id")
+    suspend fun setPlannedDate(id: String, plannedDate: LocalDate?, at: Instant)
 
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: String)

@@ -32,6 +32,11 @@
     <string name="task_detail_status">Status</string>
     <string name="task_detail_priority">Priority</string>
     <string name="task_detail_due">Due date</string>
+    <string name="task_detail_due_time">Time</string>
+    <string name="task_detail_plan">My Day</string>
+    <string name="task_detail_plan_none">Not planned</string>
+    <string name="task_time_title">Set a time</string>
+    <string name="task_time_clear">Clear time</string>
     <string name="task_detail_none">None</string>
     <string name="task_detail_notes">Notes</string>
     <string name="task_detail_note_empty">Add a note</string>

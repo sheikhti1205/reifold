@@ -343,7 +343,7 @@ fun ProjectScreen(
                 onConfirm = {
                     val id = purging
                     purging = null
-                    state.deleted.firstOrNull { it.task.id == id }?.let(viewModel::purgeDeleted)
+                    state.deleted.firstOrNull { it.task.id == id }?.task?.let(viewModel::purgeDeleted)
                 },
             )
         }
@@ -367,6 +367,7 @@ private fun TaskRowList(
             meta = taskMetaLine(
                 status = row.statusName,
                 dueDate = row.task.dueDate,
+                dueTime = row.task.dueTime,
                 priority = row.task.priority,
                 hasNote = row.task.description != null,
                 visible = visible,

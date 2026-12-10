@@ -28,11 +28,15 @@ import dev.reifold.app.core.design.components.PropertyRow
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TextDialog
+import dev.reifold.app.core.design.components.TimeOfDayDialog
 import dev.reifold.app.core.design.components.priorityLabel
 import dev.reifold.app.core.design.formatDate
+import dev.reifold.app.core.design.formatDateTime
+import dev.reifold.app.core.design.formatTime
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.repository.TaskRepository
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * One task: its status, its priority, its deadline and its note. Every control
@@ -55,6 +59,8 @@ fun TaskDetailScreen(
     var renaming by rememberSaveable { mutableStateOf(false) }
     var noting by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
+    var pickingPlan by rememberSaveable { mutableStateOf(false) }
+    var pickingTime by rememberSaveable { mutableStateOf(false) }
     var confirmingArchive by rememberSaveable { mutableStateOf(false) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
@@ -148,11 +154,27 @@ fun TaskDetailScreen(
                     )
                     RowSeparator()
                     PropertyRow(
+                        label = stringResource(R.string.task_detail_plan),
+                        value = task.plannedDate?.let { formatDate(it) }
+                            ?: stringResource(R.string.task_detail_plan_none),
+                        onClick = { pickingPlan = true },
+                    )
+                    RowSeparator()
+                    PropertyRow(
                         label = stringResource(R.string.task_detail_due),
-                        value = task.dueDate?.let { formatDate(it) }
+                        value = task.dueDate?.let { formatDateTime(it, task.dueTime) }
                             ?: stringResource(R.string.task_detail_none),
                         onClick = { pickingDate = true },
                     )
+                    if (task.dueDate != null) {
+                        RowSeparator()
+                        PropertyRow(
+                            label = stringResource(R.string.task_detail_due_time),
+                            value = task.dueTime?.let { formatTime(it) }
+                                ?: stringResource(R.string.task_detail_none),
+                            onClick = { pickingTime = true },
+                        )
+                    }
                 }
 
                 Module(title = stringResource(R.string.task_detail_notes)) {
@@ -230,7 +252,37 @@ fun TaskDetailScreen(
             },
             onClear = {
                 pickingDate = false
-                viewModel.setDueDate(null)
+                viewModel.clearDueDate()
+            },
+        )
+    }
+
+    if (pickingPlan && task != null) {
+        DueDateDialog(
+            initialDate = task.plannedDate,
+            onDismiss = { pickingPlan = false },
+            onConfirm = { date: LocalDate ->
+                pickingPlan = false
+                viewModel.setPlannedDate(date)
+            },
+            onClear = {
+                pickingPlan = false
+                viewModel.setPlannedDate(null)
+            },
+        )
+    }
+
+    if (pickingTime && task != null) {
+        TimeOfDayDialog(
+            initialTime = task.dueTime,
+            onDismiss = { pickingTime = false },
+            onConfirm = { time: LocalTime ->
+                pickingTime = false
+                viewModel.setDueTime(time)
+            },
+            onClear = {
+                pickingTime = false
+                viewModel.setDueTime(null)
             },
         )
     }
