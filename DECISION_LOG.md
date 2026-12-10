@@ -479,3 +479,15 @@ version 2 schema before reading the row back.
 
 This is also the guard for later versions: a change to an entity without a version bump
 now changes a file that is in the diff.
+## 2026-12-11: A closed task takes its view model with it
+
+The task screen read its view model from the activity's store, keyed by task id, so a
+model survived the screen closing. That was invisible until the trash: deleting a task
+set the model's deleted flag, the screen closed, the task was restored, and the next
+open of that same task found the old model, saw the flag and closed itself before the
+person could read it. The emulator walkthrough caught it because it restores from the
+trash and then opens the same task again.
+
+The navigator now keeps a store for the one task on screen and clears it when the
+screen closes. A reopened task starts from its own record, and the models of tasks
+visited earlier are not kept for the life of the process.

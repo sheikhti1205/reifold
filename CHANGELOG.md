@@ -151,3 +151,6 @@ the browser prototype.
   repository. A device test replays a real version 1 database, applies the trash
   migration and has Room validate the result against the version 2 schema, then
   reads the task back.
+- A task deleted and then restored from the trash opens normally. The task screen
+  kept its view model after closing, so the reopened task still believed it had been
+  deleted and closed itself at once.
