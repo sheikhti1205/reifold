@@ -48,3 +48,7 @@ optional cloud mode.
 
 Pre-release. The specification is complete, the browser prototype is deployed,
 and the Android application is in development.
+
+## Licence
+
+Apache License 2.0. See [`LICENSE`](LICENSE).

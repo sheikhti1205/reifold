@@ -63,7 +63,7 @@
     <string name="work_empty_body">Projects keep related tasks, their statuses and their views together.</string>
     <string name="work_archived">Archived</string>
     <string name="work_archive_empty_title">Nothing archived</string>
-    <string name="work_archive_empty_body">Archived projects stay here until you restore or delete them.</string>
+    <string name="work_archive_empty_body">Archived projects stay here until you restore them.</string>
     <string name="work_loading">Loading projects</string>
     <string name="work_new_project">New project</string>
     <string name="work_project_name">Name</string>

@@ -50,9 +50,9 @@ the browser prototype.
   reopening the project keeps it, and a filter that hides every task says so and
   offers Clear filter instead of looking like an empty project.
 - Inbox reads the changes the app recorded, newest first and grouped by day.
-  Creating, completing, reopening, archiving and deleting a task, and creating,
-  renaming, archiving, restoring or deleting a project, each write one line with
-  the title or name it had at the time. The line is written with the change in
+  Creating, completing, reopening and archiving a task, and creating,
+  renaming, archiving and restoring a project, each write one line with the
+  title or name it had at the time. The line is written with the change in
   one transaction, so history cannot disagree with the store.
 - The emulator check creates a project, adds a task due today, filters the task
   out, checks the filter survives leaving and reopening the project, clears it,
