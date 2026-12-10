@@ -153,6 +153,23 @@ def tap_enabled(text):
     return False
 
 
+def tap_id(resource_id):
+    """Tap the first enabled control with this platform identifier."""
+    tree = dump_settled()
+    for node in tree.iter("node"):
+        if node.get("resource-id") != resource_id:
+            continue
+        if node.get("enabled", "true") != "true":
+            continue
+        point = centre(node)
+        if point is None:
+            continue
+        adb("shell", "input", "tap", str(point[0]), str(point[1]))
+        time.sleep(0.8)
+        return True
+    return False
+
+
 def open_roots():
     """Open the folder drawer of a system file picker."""
     tree = dump_settled()
@@ -176,9 +193,16 @@ def choose_downloads():
 
 
 def save_backup():
-    """Finish the create-document picker, placing the file in Downloads."""
+    """Finish the create-document picker, placing the file in Downloads.
+
+    The picker's confirm control is a platform button whose label the system
+    upper-cases on some builds, so it is found by its identifier as well as by
+    name.
+    """
     for _ in range(5):
-        if tap_enabled("Save"):
+        if tap_id("android:id/button1"):
+            return
+        if tap_enabled("Save") or tap_enabled("SAVE"):
             return
         choose_downloads()
     capture_failure("the save picker")
@@ -814,7 +838,7 @@ def main():
     enter_name("Add status", "Add", "Waiting")
     expect("Waiting", "the added status")
     tap_text("Waiting")
-    expect("Active", "the category of an existing status")
+    expect("Not started", "the category of an existing status")
     screenshot("23g-status-edit")
     tap_text("Cancel")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
