@@ -441,3 +441,14 @@ The delete confirmation now says Move to trash rather than repeating Delete.
 Delete is the row that starts the action and the dialog's button was the same
 word in the same place; naming the destination is clearer and leaves one
 unmistakable control on screen.
+## 2026-12-11: A long list draws one page
+
+Every list module draws at most two hundred rows and then offers the rest behind
+one control. Compose builds every child of a scrolling column before the first
+frame, so the previous shape spent the first frame on rows nobody had scrolled to
+once a project held a few thousand tasks. The header keeps counting the whole
+list, the control adds the next page, and the page count lives in saved state so a
+rotation does not fold the list back up.
+
+The bound is a drawing decision, not a data one: nothing is filtered, sorted
+differently or left out of a count, search or backup.

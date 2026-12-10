@@ -12,8 +12,8 @@ import dev.reifold.app.R
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.PagedRows
 import dev.reifold.app.core.design.components.QuickCaptureButton
-import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.components.taskMeta
@@ -57,10 +57,7 @@ fun HomeScreen(
                         title = stringResource(R.string.home_overdue_title),
                         body = stringResource(R.string.home_overdue_body),
                     )
-                    else -> state.overdue.forEachIndexed { index, row ->
-                        if (index > 0) {
-                            RowSeparator()
-                        }
+                    else -> PagedRows(state.overdue) { row ->
                         TaskRow(
                             title = row.task.title,
                             meta = taskMeta(row.projectName, row.task.dueDate, row.task.dueTime),
@@ -78,10 +75,7 @@ fun HomeScreen(
                         title = stringResource(R.string.home_empty_title),
                         body = stringResource(R.string.home_empty_body),
                     )
-                    else -> state.today.forEachIndexed { index, row ->
-                        if (index > 0) {
-                            RowSeparator()
-                        }
+                    else -> PagedRows(state.today) { row ->
                         TaskRow(
                             title = row.task.title,
                             meta = row.projectName,

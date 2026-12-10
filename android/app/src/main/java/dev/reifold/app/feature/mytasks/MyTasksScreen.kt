@@ -14,8 +14,8 @@ import dev.reifold.app.R
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.PagedRows
 import dev.reifold.app.core.design.components.QuickCaptureButton
-import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.SearchField
 import dev.reifold.app.core.design.components.TaskRow
@@ -73,10 +73,7 @@ fun MyTasksScreen(
                         title = stringResource(R.string.my_tasks_empty_title),
                         body = stringResource(R.string.my_tasks_empty_body),
                     )
-                    else -> state.tasks.forEachIndexed { index, row ->
-                        if (index > 0) {
-                            RowSeparator()
-                        }
+                    else -> PagedRows(state.tasks) { row ->
                         TaskRow(
                             title = row.task.title,
                             meta = taskMeta(row.projectName, row.task.dueDate, row.task.dueTime),

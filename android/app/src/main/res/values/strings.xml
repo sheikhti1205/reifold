@@ -112,6 +112,7 @@
     <string name="project_tasks">Tasks</string>
     <string name="project_add_task">Add task</string>
     <string name="board_add_task">Add a task to %1$s</string>
+    <string name="list_show_more">Show more</string>
     <string name="project_task_title">Title</string>
     <string name="project_add">Add</string>
     <string name="project_loading">Loading tasks</string>

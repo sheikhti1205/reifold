@@ -39,6 +39,7 @@ import dev.reifold.app.core.design.components.ModuleMessage
 import dev.reifold.app.core.design.components.MoveStatus
 import dev.reifold.app.core.design.components.MoveTaskSheet
 import dev.reifold.app.core.design.components.ConfirmDialog
+import dev.reifold.app.core.design.components.PagedRows
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.SectionHeader
@@ -429,10 +430,7 @@ private fun TaskRowList(
     onOpen: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
 ) {
-    rows.forEachIndexed { index, row ->
-        if (index > 0) {
-            RowSeparator()
-        }
+    PagedRows(rows) { row ->
         TaskRow(
             title = row.task.title,
             meta = taskMetaLine(

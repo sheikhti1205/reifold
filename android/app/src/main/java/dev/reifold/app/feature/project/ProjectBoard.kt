@@ -20,7 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.reifold.app.R
 import dev.reifold.app.core.design.components.Module
-import dev.reifold.app.core.design.components.RowSeparator
+import dev.reifold.app.core.design.components.PagedRows
 import dev.reifold.app.core.design.components.SectionHeader
 import dev.reifold.app.core.design.components.TaskRow
 import dev.reifold.app.core.design.formatDate
@@ -134,8 +134,7 @@ private fun BoardSection(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    column.rows.forEachIndexed { index, row ->
-                        if (index > 0) RowSeparator()
+                    PagedRows(column.rows) { row ->
                         TaskRow(
                             title = row.task.title,
                             meta = row.task.dueDate?.let { formatDate(it) }.orEmpty(),

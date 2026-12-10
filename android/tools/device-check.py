@@ -424,7 +424,7 @@ def main():
     screenshot("12-project-board")
 
     tap_desc("View options")
-    expect("Sort", "the view options sheet")
+    expect("View options", "the view options sheet")
     screenshot("12c-view-options")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(0.5)
