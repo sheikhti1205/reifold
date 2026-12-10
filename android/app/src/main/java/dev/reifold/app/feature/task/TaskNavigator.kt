@@ -1,5 +1,6 @@
 package dev.reifold.app.feature.task
 
+import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -18,9 +19,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 
 /** The width at which a task sits beside its list instead of replacing it. */
@@ -94,7 +99,19 @@ private fun TaskDetailHost(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val owner = remember(taskId) { TaskStoreOwner() }
+    // A store of its own needs the application handed to it explicitly. Without
+    // that, a factory that reads the application from its extras has nothing to
+    // read, and opening the task takes the app down. Everything else comes from
+    // the owner above, so saved state and arguments still resolve.
+    val application = LocalContext.current.applicationContext as Application
+    val parentExtras = LocalViewModelStoreOwner.current
+        ?.defaultViewModelCreationExtras
+        ?: CreationExtras.Empty
+    val owner = remember(taskId) {
+        TaskStoreOwner(
+            MutableCreationExtras(parentExtras).apply { set(APPLICATION_KEY, application) },
+        )
+    }
     DisposableEffect(owner) {
         onDispose { owner.viewModelStore.clear() }
     }
@@ -108,6 +125,8 @@ private fun TaskDetailHost(
 }
 
 /** Holds the view models of the one task on screen, and nothing after it closes. */
-private class TaskStoreOwner : ViewModelStoreOwner {
+private class TaskStoreOwner(
+    override val defaultViewModelCreationExtras: CreationExtras,
+) : ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
 }
