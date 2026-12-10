@@ -23,14 +23,15 @@ class MainActivity : ComponentActivity() {
     /**
      * Text handed over by another app's share sheet. It is held as Compose state
      * so the capture dialog opens as soon as it arrives, including when the app
-     * was already running.
+     * was already running, and written to the saved state because a share that
+     * arrives just before the process is killed should still open the dialog.
      */
     private var sharedText by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        sharedText = readShare(intent)
+        sharedText = savedInstanceState?.getString(KEY_SHARED_TEXT) ?: readShare(intent)
 
         setContent {
             val viewModel: AppViewModel = viewModel()
@@ -67,10 +68,19 @@ class MainActivity : ComponentActivity() {
         sharedText = readShare(intent)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_SHARED_TEXT, sharedText)
+    }
+
     private fun readShare(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_SEND) return null
         if (intent.type?.startsWith("text/") != true) return null
         val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
         return text.trim().takeIf { it.isNotEmpty() }
+    }
+
+    private companion object {
+        const val KEY_SHARED_TEXT = "shared_text"
     }
 }

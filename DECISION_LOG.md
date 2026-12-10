@@ -397,3 +397,32 @@ without a database change, and it reaches the lists through one composition
 local rather than a parameter on every screen. Task rows, checklist steps and
 Inbox lines read it; a settings row that is not a list of work keeps its own
 height.
+## 2026-12-11: Hardening is proved by the same pipeline
+
+Text shared into the app is written to the activity's saved state, because a share
+can arrive just before Android kills the process and the dialog must still open
+with what was handed over. The dialog's own text was already saved; this closes
+the gap before the dialog exists.
+
+The ordering, grouping and search steps are tested over five thousand tasks on the
+JVM. That is not a benchmark, but it catches a step that walks the list per row,
+which is the mistake that turns a large project into a stalled screen.
+
+The emulator walkthrough now also selects a density, restarts the app to prove the
+choice survived, sets the font scale to twice its size and reads Home, and opens
+search and quick capture. Every step writes its screenshot to the build artifact,
+which is the Phase 1.5 screenshot record.
+## 2026-12-11: Navigation sits beside the content
+
+The adaptive navigation suite draws its bar and rail over the content, and it does
+not hand the content any padding in return. A long screen therefore ended with its
+last row behind the bar, which the emulator walkthrough caught when the task
+screen grew a fifth module: the archive action was under the bar and could not be
+reached at all.
+
+The shell now chooses the layout itself. Below 600dp the destinations sit in a
+bottom bar inside a Scaffold, whose content padding lifts every screen clear of it.
+At 600dp and wider they sit in a rail in a Row, so the content starts beside it.
+The choice is a window-size rule rather than an adaptive calculation, so the two
+parts of the shell cannot disagree. The navigation suite dependency leaves the
+build with the component that needed it.

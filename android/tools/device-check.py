@@ -5,9 +5,11 @@ Checks launch, every top-level destination, creating a project, adding a task du
 today, filtering it out and back, switching the project between List and Board and
 finding the layout kept, the task appearing on Home, opening it, archiving it out
 of every list, restoring it from its project, completing it from its own screen,
-the project's task count, and archiving the project. It also checks back behaviour
-and that the theme and accent survive a process restart. Screenshots are written to
-device-screens so the run can be reviewed.
+the project's task count, and archiving the project. It also checks back behaviour,
+that the theme, accent and density survive a process restart, that the app still
+opens at twice the text size, that search narrows the list, that quick capture opens
+from a screen header, and that text shared from another app arrives in it.
+Screenshots are written to device-screens so the run can be reviewed.
 """
 
 import os
@@ -81,6 +83,13 @@ def matches(tree, text):
     return [node for node in tree.iter("node") if text in text_of(node)]
 
 
+def find_desc(tree, description):
+    for node in tree.iter("node"):
+        if description == (node.get("content-desc") or ""):
+            return node
+    return None
+
+
 def find(tree, text):
     """Prefer a node whose whole text matches, so a dialog button wins over a label."""
     exact = [node for node in tree.iter("node") if text_of(node) == text]
@@ -151,13 +160,13 @@ def navigation_selected(label):
     return False
 
 
-def reveal(text, attempts=4):
+def reveal(text, attempts=8):
     """Return a dump that contains the text, scrolling down if needed."""
     tree = dump_settled()
     for _ in range(attempts):
         if find(tree, text) is not None:
             return tree
-        adb("shell", "input", "swipe", "540", "650", "540", "350")
+        adb("shell", "input", "swipe", "540", "1900", "540", "500")
         time.sleep(0.8)
         tree = dump_settled()
     return tree
@@ -168,6 +177,16 @@ def tap_text(text):
     node = find(tree, text)
     if node is None or centre(node) is None:
         raise SystemExit(f"could not find {text!r} to tap")
+    x, y, _ = centre(node)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(0.8)
+
+
+def tap_desc(description):
+    tree = dump_settled()
+    node = find_desc(tree, description)
+    if node is None or centre(node) is None:
+        raise SystemExit(f"could not find {description!r} to tap")
     x, y, _ = centre(node)
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(0.8)
@@ -326,6 +345,11 @@ def main():
     if not checked("Moss"):
         raise SystemExit("the accent was not selected")
     print("ok: accent selected")
+
+    tap_text("Compact")
+    if not checked("Compact"):
+        raise SystemExit("the density was not selected")
+    print("ok: density selected")
     screenshot("06-you-dark-moss")
 
     adb("shell", "am", "force-stop", PACKAGE)
@@ -337,8 +361,25 @@ def main():
         raise SystemExit("the theme did not survive a restart")
     if not checked("Moss"):
         raise SystemExit("the accent did not survive a restart")
-    print("ok: theme and accent survived a restart")
+    if not checked("Compact"):
+        raise SystemExit("the density did not survive a restart")
+    print("ok: theme, accent and density survived a restart")
     screenshot("07-relaunch-dark-moss")
+
+    adb("shell", "settings", "put", "system", "font_scale", "2.0")
+    time.sleep(1)
+    adb("shell", "am", "force-stop", PACKAGE)
+    time.sleep(1)
+    launch()
+    tap_navigation("Home")
+    expect("Nothing is overdue", "Home at twice the text size")
+    screenshot("07b-home-large-text")
+    adb("shell", "settings", "put", "system", "font_scale", "1.0")
+    time.sleep(1)
+    adb("shell", "am", "force-stop", PACKAGE)
+    time.sleep(1)
+    launch()
+    print("ok: the app runs at twice the text size")
 
     tap_navigation("Work")
     expect("No projects yet", "Work after restart")
@@ -393,10 +434,37 @@ def main():
     expect("Launch", "the task's project in My Tasks")
     screenshot("13-my-tasks-task")
 
+    tap_text("Search tasks")
+    adb("shell", "input", "text", "Write")
+    time.sleep(0.8)
+    expect("Write the brief", "the search found the task")
+    screenshot("13b-my-tasks-search")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+
     tap_navigation("Home")
     expect("Write the brief", "the task due today on Home")
     expect("Launch", "the task's project on Home")
     screenshot("14-home-today")
+
+    tap_desc("New task")
+    expect("New task", "the capture dialog")
+    screenshot("14b-quick-capture")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+
+    adb(
+        "shell", "am", "start", "-W",
+        "-a", "android.intent.action.SEND",
+        "-t", "text/plain",
+        "-n", ACTIVITY,
+        "--es", "android.intent.extra.TEXT", "Shared-brief",
+    )
+    time.sleep(1.5)
+    expect("Shared-brief", "the text shared from another app")
+    screenshot("14c-shared-capture")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
 
     tap_text("Write the brief")
     expect("DETAILS", "the task's own screen")

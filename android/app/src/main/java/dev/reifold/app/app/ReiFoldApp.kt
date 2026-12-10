@@ -2,26 +2,36 @@ package dev.reifold.app.app
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.core.design.components.QuickCaptureDialog
@@ -74,58 +84,81 @@ fun ReiFoldApp(
         selectedIndex = TopDestination.HOME.ordinal
     }
 
-    NavigationSuiteScaffold(
-        navigationSuiteItems = {
-            TopDestination.entries.forEach { destination ->
-                item(
-                    selected = destination == selected,
-                    onClick = { selectedIndex = destination.ordinal },
-                    icon = {
-                        Icon(
-                            painter = painterResource(destination.iconRes),
-                            contentDescription = null,
-                        )
-                    },
-                    label = { Text(stringResource(destination.labelRes)) },
-                    alwaysShowLabel = true,
-                )
-            }
-        },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(
-                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // A phone keeps the bottom bar; anything wider moves the destinations
+        // into a rail beside the content. Both are laid out beside the content
+        // rather than over it, so no screen can end up with its last row behind
+        // a navigation bar.
+        val useRail = maxWidth >= 600.dp
+        val newTask: () -> Unit = { captureOpen = true }
+        val choose: (TopDestination) -> Unit = { selectedIndex = it.ordinal }
+
+        if (useRail) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                        ),
                     ),
-                ),
-        ) {
-            WorkspaceBar()
-            Box(modifier = Modifier.weight(1f)) {
-                stateHolder.SaveableStateProvider(selected.name) {
-                    val contentModifier = Modifier.fillMaxSize()
-                    val newTask: () -> Unit = { captureOpen = true }
-                    when (selected) {
-                        TopDestination.HOME -> HomeScreen(
-                            modifier = contentModifier,
-                            onNewTask = newTask,
-                        )
-                        TopDestination.WORK -> WorkScreen(modifier = contentModifier)
-                        TopDestination.MY_TASKS -> MyTasksScreen(
-                            modifier = contentModifier,
-                            onNewTask = newTask,
-                        )
-                        TopDestination.INBOX -> InboxScreen(modifier = contentModifier)
-                        TopDestination.YOU -> YouScreen(
-                            appearance = appearance,
-                            onThemeModeChange = onThemeModeChange,
-                            onAccentChange = onAccentChange,
-                            onDensityChange = onDensityChange,
-                            modifier = contentModifier,
+            ) {
+                NavigationRail(
+                    modifier = Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
+                    ),
+                ) {
+                    TopDestination.entries.forEach { destination ->
+                        NavigationRailItem(
+                            selected = destination == selected,
+                            onClick = { choose(destination) },
+                            icon = { DestinationIcon(destination) },
+                            label = { Text(stringResource(destination.labelRes)) },
                         )
                     }
                 }
+                ShellContent(
+                    selected = selected,
+                    stateHolder = stateHolder,
+                    appearance = appearance,
+                    onThemeModeChange = onThemeModeChange,
+                    onAccentChange = onAccentChange,
+                    onDensityChange = onDensityChange,
+                    onNewTask = newTask,
+                    modifier = Modifier
+                        .weight(1f)
+                        .windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
+                        ),
+                )
+            }
+        } else {
+            Scaffold(
+                bottomBar = {
+                    NavigationBar {
+                        TopDestination.entries.forEach { destination ->
+                            NavigationBarItem(
+                                selected = destination == selected,
+                                onClick = { choose(destination) },
+                                icon = { DestinationIcon(destination) },
+                                label = { Text(stringResource(destination.labelRes)) },
+                                alwaysShowLabel = true,
+                            )
+                        }
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.background,
+            ) { padding ->
+                ShellContent(
+                    selected = selected,
+                    stateHolder = stateHolder,
+                    appearance = appearance,
+                    onThemeModeChange = onThemeModeChange,
+                    onAccentChange = onAccentChange,
+                    onDensityChange = onDensityChange,
+                    onNewTask = newTask,
+                    modifier = Modifier.padding(padding),
+                )
             }
         }
     }
@@ -141,4 +174,53 @@ fun ReiFoldApp(
             onDismiss = closeCapture,
         )
     }
+}
+
+/** The chosen destination with its own kept state and the workspace bar above it. */
+@Composable
+private fun ShellContent(
+    selected: TopDestination,
+    stateHolder: SaveableStateHolder,
+    appearance: AppearanceSettings,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onAccentChange: (AccentOption) -> Unit,
+    onDensityChange: (DisplayDensity) -> Unit,
+    onNewTask: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxSize()) {
+        WorkspaceBar()
+        Box(modifier = Modifier.weight(1f)) {
+            stateHolder.SaveableStateProvider(selected.name) {
+                val contentModifier = Modifier.fillMaxSize()
+                when (selected) {
+                    TopDestination.HOME -> HomeScreen(
+                        modifier = contentModifier,
+                        onNewTask = onNewTask,
+                    )
+                    TopDestination.WORK -> WorkScreen(modifier = contentModifier)
+                    TopDestination.MY_TASKS -> MyTasksScreen(
+                        modifier = contentModifier,
+                        onNewTask = onNewTask,
+                    )
+                    TopDestination.INBOX -> InboxScreen(modifier = contentModifier)
+                    TopDestination.YOU -> YouScreen(
+                        appearance = appearance,
+                        onThemeModeChange = onThemeModeChange,
+                        onAccentChange = onAccentChange,
+                        onDensityChange = onDensityChange,
+                        modifier = contentModifier,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationIcon(destination: TopDestination) {
+    Icon(
+        painter = painterResource(destination.iconRes),
+        contentDescription = null,
+    )
 }

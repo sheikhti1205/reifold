@@ -1,7 +1,11 @@
 package dev.reifold.app.feature.mytasks
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,6 +34,11 @@ fun MyTasksScreen(
     viewModel: MyTasksViewModel = viewModel(factory = MyTasksViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // The typed query is kept in saved state, so it survives the process being
+    // killed while the person is still typing, and the view model is told again
+    // whichever query was restored.
+    var query by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(query) { viewModel.search(query) }
 
     TaskNavigator(modifier = modifier) { openTask ->
         ScreenColumn(
@@ -39,8 +48,8 @@ fun MyTasksScreen(
             action = { QuickCaptureButton(onClick = onNewTask) },
         ) {
             SearchField(
-                query = state.query,
-                onQueryChange = viewModel::search,
+                query = query,
+                onQueryChange = { query = it },
             )
             Module(
                 title = stringResource(R.string.my_tasks_all),

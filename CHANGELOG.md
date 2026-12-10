@@ -19,6 +19,10 @@ the browser prototype.
 - Three row densities, compact, comfortable and relaxed, chosen in You and kept
   across restarts. Density changes the space a row takes, not its text size, so
   the device font setting still applies.
+- Text shared from another app survives the process being killed, so the capture
+  dialog opens with the text that was shared.
+- The emulator walkthrough now checks density, twice the text size, search and
+  quick capture, and archives a screenshot of each.
 - Design tokens for colour, type, shape and spacing, with contrast tests that
   fail the build below WCAG AA.
 - Folded-tile mark, adaptive launcher icon and themed-icon layer.
@@ -127,3 +131,4 @@ the browser prototype.
 
 - Interface copy rules in `docs/CONTENT.md`, checked in CI.
 - Design system documented in `docs/DESIGN.md`.
+- Navigation sits beside the content: a bottom bar on phones and a rail from 600dp, so the last row of every screen stays reachable.
