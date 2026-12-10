@@ -69,6 +69,11 @@ the browser prototype.
 - A task can carry tags. Naming a new tag on a task creates it and attaches it,
   and the same name in different case is one tag. Taking a tag off a task leaves
   it for the next task, and deleting a tag takes it off every task.
+- A project can define properties of its own: text, number, date, one choice,
+  several choices, checkbox and link. A value of the wrong type is refused, and
+  deleting a property removes its value from every task in the project.
+- Backups now carry the property definitions and values. A backup file from the
+  previous version still restores.
 - My Tasks has a search field that narrows the open tasks by title and note as
   you type. Quick capture opens from the Home and My Tasks headers, and sharing
   text to ReiFold from another app starts a new task with that text as its title.

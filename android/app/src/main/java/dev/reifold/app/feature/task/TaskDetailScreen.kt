@@ -25,23 +25,34 @@ import dev.reifold.app.core.design.components.Choice
 import dev.reifold.app.core.design.components.ChoiceRow
 import dev.reifold.app.core.design.components.ConfirmDialog
 import dev.reifold.app.core.design.components.DueDateDialog
+import dev.reifold.app.core.design.components.FieldInput
+import dev.reifold.app.core.design.components.FieldValueDialog
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.MultiSelectFieldDialog
 import dev.reifold.app.core.design.components.NameDialog
+import dev.reifold.app.core.design.components.NewFieldDialog
 import dev.reifold.app.core.design.components.NoteRow
+import dev.reifold.app.core.design.components.PropertiesSheet
 import dev.reifold.app.core.design.components.PropertyRow
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.TextDialog
 import dev.reifold.app.core.design.components.TimeOfDayDialog
 import dev.reifold.app.core.design.components.TagDialog
+import dev.reifold.app.core.design.components.decodeFieldChoices
+import dev.reifold.app.core.design.components.fieldNumberForEdit
+import dev.reifold.app.core.design.components.fieldValueText
 import dev.reifold.app.core.design.components.priorityLabel
 import dev.reifold.app.core.design.formatDate
 import dev.reifold.app.core.design.formatDateTime
 import dev.reifold.app.core.design.formatTime
+import dev.reifold.app.core.model.CustomFieldType
 import dev.reifold.app.core.model.Priority
+import dev.reifold.app.data.model.CustomFieldOptions
+import dev.reifold.app.data.repository.CustomFieldRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.reminder.Notifications
 import java.time.LocalDate
@@ -75,6 +86,10 @@ fun TaskDetailScreen(
     var pickingReminderTime by rememberSaveable { mutableStateOf(false) }
     var reminderDay by rememberSaveable { mutableStateOf<String?>(null) }
     var tagging by rememberSaveable { mutableStateOf(false) }
+    var managingFields by rememberSaveable { mutableStateOf(false) }
+    var addingField by rememberSaveable { mutableStateOf(false) }
+    var deletingFieldId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingFieldId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(
@@ -143,6 +158,7 @@ fun TaskDetailScreen(
                         TaskViewModel.Message.ReminderFailed -> R.string.task_error_reminder
                         TaskViewModel.Message.ReminderBlocked -> R.string.task_reminder_blocked
                         TaskViewModel.Message.TagFailed -> R.string.task_error_tag
+                        TaskViewModel.Message.FieldFailed -> R.string.task_error_field
                     },
                 ),
                 onDismiss = viewModel::messageShown,
@@ -243,6 +259,96 @@ fun TaskDetailScreen(
                         empty = task.description == null,
                         onClick = { noting = true },
                     )
+                }
+
+                Module(
+                    title = stringResource(R.string.task_fields),
+                    action = {
+                        TextButton(onClick = { managingFields = true }) {
+                            Text(stringResource(R.string.task_fields_manage))
+                        }
+                    },
+                ) {
+                    if (state.definitions.isEmpty()) {
+                        ModuleMessage(
+                            title = stringResource(R.string.task_fields_empty_title),
+                            body = stringResource(R.string.task_fields_empty_body),
+                            action = {
+                                TextButton(onClick = { addingField = true }) {
+                                    Text(stringResource(R.string.task_fields_add))
+                                }
+                            },
+                        )
+                    } else {
+                        state.definitions.forEachIndexed { index, definition ->
+                            if (index > 0) RowSeparator()
+                            val value = state.valueOf(definition.id)
+                            when (definition.type) {
+                                CustomFieldType.CHECKBOX -> ChoiceRow(
+                                    label = definition.name,
+                                    value = fieldValueText(definition.type, value),
+                                    options = listOf(
+                                        Choice(
+                                            id = "true",
+                                            label = stringResource(R.string.field_value_checked),
+                                            selected = value?.booleanValue == true,
+                                        ),
+                                        Choice(
+                                            id = "false",
+                                            label = stringResource(R.string.field_value_unchecked),
+                                            selected = value?.booleanValue == false,
+                                        ),
+                                        Choice(
+                                            id = "",
+                                            label = stringResource(R.string.task_detail_none),
+                                            selected = value == null,
+                                        ),
+                                    ),
+                                    onSelect = { answer ->
+                                        when (answer) {
+                                            "true" -> viewModel.setFieldCheckbox(definition.id, true)
+                                            "false" -> viewModel.setFieldCheckbox(definition.id, false)
+                                            else -> viewModel.clearField(definition.id)
+                                        }
+                                    },
+                                )
+
+                                CustomFieldType.SINGLE_SELECT -> ChoiceRow(
+                                    label = definition.name,
+                                    value = fieldValueText(definition.type, value),
+                                    options = CustomFieldOptions.decode(definition).map { choice ->
+                                        Choice(
+                                            id = choice,
+                                            label = choice,
+                                            selected = value?.textValue == choice,
+                                        )
+                                    } + Choice(
+                                        id = "",
+                                        label = stringResource(R.string.task_detail_none),
+                                        selected = value?.textValue == null,
+                                    ),
+                                    onSelect = { choice ->
+                                        if (choice.isEmpty()) {
+                                            viewModel.clearField(definition.id)
+                                        } else {
+                                            viewModel.setFieldSelection(definition.id, setOf(choice))
+                                        }
+                                    },
+                                )
+
+                                else -> PropertyRow(
+                                    label = definition.name,
+                                    value = fieldValueText(definition.type, value),
+                                    onClick = { editingFieldId = definition.id },
+                                )
+                            }
+                        }
+                        RowSeparator()
+                        ActionRow(
+                            label = stringResource(R.string.task_fields_add),
+                            onClick = { addingField = true },
+                        )
+                    }
                 }
 
                 Module(title = stringResource(R.string.task_manage)) {
@@ -426,4 +532,114 @@ fun TaskDetailScreen(
             },
         )
     }
+
+    if (managingFields) {
+        PropertiesSheet(
+            definitions = state.definitions,
+            onAdd = {
+                managingFields = false
+                addingField = true
+            },
+            onDelete = { definition -> deletingFieldId = definition.id },
+            onDismiss = { managingFields = false },
+        )
+    }
+
+    if (addingField) {
+        NewFieldDialog(
+            onDismiss = { addingField = false },
+            onConfirm = { name, type, options ->
+                addingField = false
+                viewModel.createField(name, type, options)
+            },
+        )
+    }
+
+    val deletingField = state.definitions.firstOrNull { it.id == deletingFieldId }
+    if (deletingField != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.field_delete_title),
+            body = stringResource(R.string.field_delete_body),
+            confirmLabel = stringResource(R.string.action_delete),
+            onDismiss = { deletingFieldId = null },
+            onConfirm = {
+                deletingFieldId = null
+                viewModel.deleteField(deletingField.id)
+            },
+        )
+    }
+
+    val editingField = state.definitions.firstOrNull { it.id == editingFieldId }
+    if (editingField != null) {
+        val value = state.valueOf(editingField.id)
+        val dismiss = { editingFieldId = null }
+        when (editingField.type) {
+            CustomFieldType.TEXT -> FieldValueDialog(
+                title = editingField.name,
+                label = editingField.name,
+                initialValue = value?.textValue.orEmpty(),
+                maxLength = CustomFieldRepository.TEXT_LIMIT,
+                input = FieldInput.TEXT,
+                onDismiss = dismiss,
+                onConfirm = { text ->
+                    dismiss()
+                    viewModel.setFieldText(editingField.id, text.ifEmpty { null })
+                },
+            )
+
+            CustomFieldType.NUMBER -> FieldValueDialog(
+                title = editingField.name,
+                label = editingField.name,
+                initialValue = value?.numberValue?.let(::fieldNumberForEdit).orEmpty(),
+                maxLength = NUMBER_INPUT_LIMIT,
+                input = FieldInput.NUMBER,
+                onDismiss = dismiss,
+                onConfirm = { text ->
+                    dismiss()
+                    viewModel.setFieldNumber(editingField.id, text.toDoubleOrNull())
+                },
+            )
+
+            CustomFieldType.URL -> FieldValueDialog(
+                title = editingField.name,
+                label = editingField.name,
+                initialValue = value?.textValue.orEmpty(),
+                maxLength = CustomFieldRepository.URL_LIMIT,
+                input = FieldInput.URL,
+                onDismiss = dismiss,
+                onConfirm = { link ->
+                    dismiss()
+                    viewModel.setFieldUrl(editingField.id, link.ifEmpty { null })
+                },
+            )
+
+            CustomFieldType.DATE -> DueDateDialog(
+                initialDate = value?.dateValue,
+                onDismiss = dismiss,
+                onConfirm = { date ->
+                    dismiss()
+                    viewModel.setFieldDate(editingField.id, date)
+                },
+                onClear = {
+                    dismiss()
+                    viewModel.setFieldDate(editingField.id, null)
+                },
+            )
+
+            CustomFieldType.MULTI_SELECT -> MultiSelectFieldDialog(
+                title = editingField.name,
+                choices = CustomFieldOptions.decode(editingField),
+                initial = decodeFieldChoices(value?.jsonValue).toSet(),
+                onDismiss = dismiss,
+                onConfirm = { selected ->
+                    dismiss()
+                    viewModel.setFieldSelection(editingField.id, selected)
+                },
+            )
+
+            CustomFieldType.SINGLE_SELECT, CustomFieldType.CHECKBOX -> Unit
+        }
+    }
 }
+
+private const val NUMBER_INPUT_LIMIT = 32

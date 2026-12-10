@@ -5,6 +5,8 @@ import androidx.room.Query
 import androidx.room.Upsert
 import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
+import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
+import dev.reifold.app.data.local.entity.CustomFieldValueEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -18,9 +20,6 @@ import dev.reifold.app.data.local.entity.WorkspaceEntity
  * Whole-table reads and writes for backup and restore. It exists so the backup
  * format names every stored table explicitly instead of copying a database file:
  * an export stays readable, and a schema change has to acknowledge the format.
- *
- * Custom field tables are absent on purpose. They have no write path yet, so a
- * backup that named them would promise data the app cannot create or show.
  */
 @Dao
 interface BackupDao {
@@ -45,6 +44,12 @@ interface BackupDao {
 
     @Query("SELECT * FROM task_tags ORDER BY taskId, tagId")
     suspend fun taskTags(): List<TaskTagEntity>
+
+    @Query("SELECT * FROM custom_field_definitions ORDER BY scopeId, sortOrder, id")
+    suspend fun customFieldDefinitions(): List<CustomFieldDefinitionEntity>
+
+    @Query("SELECT * FROM custom_field_values ORDER BY taskId, fieldDefinitionId")
+    suspend fun customFieldValues(): List<CustomFieldValueEntity>
 
     @Query("SELECT * FROM saved_views ORDER BY projectId, sortOrder, id")
     suspend fun savedViews(): List<SavedViewEntity>
@@ -77,6 +82,12 @@ interface BackupDao {
     suspend fun insertTaskTags(items: List<TaskTagEntity>)
 
     @Upsert
+    suspend fun insertCustomFieldDefinitions(items: List<CustomFieldDefinitionEntity>)
+
+    @Upsert
+    suspend fun insertCustomFieldValues(items: List<CustomFieldValueEntity>)
+
+    @Upsert
     suspend fun insertSavedViews(items: List<SavedViewEntity>)
 
     @Upsert
@@ -96,6 +107,12 @@ interface BackupDao {
 
     @Query("DELETE FROM task_tags")
     suspend fun clearTaskTags()
+
+    @Query("DELETE FROM custom_field_values")
+    suspend fun clearCustomFieldValues()
+
+    @Query("DELETE FROM custom_field_definitions")
+    suspend fun clearCustomFieldDefinitions()
 
     @Query("DELETE FROM tags")
     suspend fun clearTags()

@@ -1,6 +1,8 @@
 package dev.reifold.app.data.backup
 
 import dev.reifold.app.core.model.ActivityEventType
+import dev.reifold.app.core.model.CustomFieldScope
+import dev.reifold.app.core.model.CustomFieldType
 import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.core.model.ReminderState
@@ -8,6 +10,8 @@ import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.core.model.WorkspaceKind
 import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
+import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
+import dev.reifold.app.data.local.entity.CustomFieldValueEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -36,7 +40,7 @@ import org.json.JSONObject
 object BackupCodec {
 
     const val FORMAT = "reifold.backup"
-    const val VERSION = 1
+    const val VERSION = 2
 
     fun encode(data: BackupData): String = JSONObject()
         .put("format", FORMAT)
@@ -49,6 +53,11 @@ object BackupCodec {
         .put("checklistItems", JSONArray(data.checklistItems.map(::checklistJson)))
         .put("tags", JSONArray(data.tags.map(::tagJson)))
         .put("taskTags", JSONArray(data.taskTags.map(::taskTagJson)))
+        .put(
+            "customFieldDefinitions",
+            JSONArray(data.customFieldDefinitions.map(::customFieldDefinitionJson)),
+        )
+        .put("customFieldValues", JSONArray(data.customFieldValues.map(::customFieldValueJson)))
         .put("savedViews", JSONArray(data.savedViews.map(::savedViewJson)))
         .put("activity", JSONArray(data.activity.map(::activityJson)))
         .put("reminders", JSONArray(data.reminders.map(::reminderJson)))
@@ -77,6 +86,9 @@ object BackupCodec {
                 checklistItems = json.objects("checklistItems").map(::checklistItem),
                 tags = json.objects("tags").map(::tag),
                 taskTags = json.objects("taskTags").map(::taskTag),
+                customFieldDefinitions = json.objects("customFieldDefinitions")
+                    .map(::customFieldDefinition),
+                customFieldValues = json.objects("customFieldValues").map(::customFieldValue),
                 savedViews = json.objects("savedViews").map(::savedView),
                 activity = json.objects("activity").map(::activity),
                 reminders = json.objects("reminders").map(::reminder),
@@ -154,10 +166,50 @@ object BackupCodec {
         if (data.reminders.any { it.taskId !in taskIds }) {
             return BackupProblem.BrokenReferences
         }
+        val definitionIds = data.customFieldDefinitions.map { it.id }
+        if (definitionIds.duplicates() || data.customFieldValues.map { it.id }.duplicates()) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.customFieldValues.map { it.taskId to it.fieldDefinitionId }.duplicates()) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.customFieldDefinitions.any { definition ->
+                when (definition.scopeType) {
+                    CustomFieldScope.PROJECT -> definition.scopeId !in projectIds
+                    CustomFieldScope.WORKSPACE -> definition.scopeId !in workspaceIds
+                }
+            }
+        ) {
+            return BackupProblem.BrokenReferences
+        }
+        val taskById = data.tasks.associateBy { it.id }
+        val definitionById = data.customFieldDefinitions.associateBy { it.id }
+        if (data.customFieldValues.any { value ->
+                val definition = definitionById[value.fieldDefinitionId]
+                value.taskId !in taskIds ||
+                    definition == null ||
+                    (definition.scopeType == CustomFieldScope.PROJECT &&
+                        definition.scopeId != taskById[value.taskId]?.projectId) ||
+                    value.typedColumns() != 1
+            }
+        ) {
+            return BackupProblem.BrokenReferences
+        }
         return null
     }
 
+    /** A value fills exactly one typed column; two would read as two properties. */
+    private fun CustomFieldValueEntity.typedColumns(): Int = listOf(
+        textValue,
+        numberValue,
+        dateValue,
+        booleanValue,
+        jsonValue,
+    ).count { it != null }
+
     private fun List<String>.duplicates(): Boolean = size != toSet().size
+
+    private fun List<Pair<String, String>>.duplicates(): Boolean = size != toSet().size
 
     private fun workspaceJson(item: WorkspaceEntity) = JSONObject()
         .put("id", item.id)
@@ -310,6 +362,56 @@ object BackupCodec {
         tagId = json.getString("tagId"),
     )
 
+    private fun customFieldDefinitionJson(item: CustomFieldDefinitionEntity) = JSONObject()
+        .put("id", item.id)
+        .put("scopeType", item.scopeType.name)
+        .put("scopeId", item.scopeId)
+        .put("name", item.name)
+        .put("type", item.type.name)
+        .put("optionsJson", item.optionsJson.orNull())
+        .put("validationJson", item.validationJson.orNull())
+        .put("sortOrder", item.sortOrder)
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun customFieldDefinition(json: JSONObject) = CustomFieldDefinitionEntity(
+        id = json.getString("id"),
+        scopeType = json.enumValue<CustomFieldScope>("scopeType"),
+        scopeId = json.getString("scopeId"),
+        name = json.getString("name"),
+        type = json.enumValue<CustomFieldType>("type"),
+        optionsJson = json.stringOrNull("optionsJson"),
+        validationJson = json.stringOrNull("validationJson"),
+        sortOrder = json.getInt("sortOrder"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
+    private fun customFieldValueJson(item: CustomFieldValueEntity) = JSONObject()
+        .put("id", item.id)
+        .put("taskId", item.taskId)
+        .put("fieldDefinitionId", item.fieldDefinitionId)
+        .put("textValue", item.textValue.orNull())
+        .put("numberValue", item.numberValue.orNull())
+        .put("dateValue", item.dateValue.orNull())
+        .put("booleanValue", item.booleanValue.orNull())
+        .put("jsonValue", item.jsonValue.orNull())
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun customFieldValue(json: JSONObject) = CustomFieldValueEntity(
+        id = json.getString("id"),
+        taskId = json.getString("taskId"),
+        fieldDefinitionId = json.getString("fieldDefinitionId"),
+        textValue = json.stringOrNull("textValue"),
+        numberValue = json.doubleOrNull("numberValue"),
+        dateValue = json.dateOrNull("dateValue"),
+        booleanValue = json.booleanOrNull("booleanValue"),
+        jsonValue = json.stringOrNull("jsonValue"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
     private fun savedViewJson(item: SavedViewEntity) = JSONObject()
         .put("id", item.id)
         .put("workspaceId", item.workspaceId)
@@ -400,6 +502,12 @@ object BackupCodec {
         if (isNull(key)) null else LocalTime.parse(getString(key))
 
     private fun JSONObject.intOrNull(key: String): Int? = if (isNull(key)) null else getInt(key)
+
+    private fun JSONObject.doubleOrNull(key: String): Double? =
+        if (isNull(key)) null else getDouble(key)
+
+    private fun JSONObject.booleanOrNull(key: String): Boolean? =
+        if (isNull(key)) null else getBoolean(key)
 
     private inline fun <reified T : Enum<T>> JSONObject.enumValue(key: String): T {
         val name = getString(key)

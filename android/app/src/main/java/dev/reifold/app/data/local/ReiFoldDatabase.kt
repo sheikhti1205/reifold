@@ -11,6 +11,7 @@ import androidx.sqlite.execSQL
 import dev.reifold.app.data.local.dao.ActivityDao
 import dev.reifold.app.data.local.dao.BackupDao
 import dev.reifold.app.data.local.dao.ChecklistDao
+import dev.reifold.app.data.local.dao.CustomFieldDao
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.ReminderDao
 import dev.reifold.app.data.local.dao.SavedViewDao
@@ -63,6 +64,8 @@ abstract class ReiFoldDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
 
     abstract fun checklistDao(): ChecklistDao
+
+    abstract fun customFieldDao(): CustomFieldDao
 
     abstract fun tagDao(): TagDao
 

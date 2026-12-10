@@ -252,11 +252,41 @@
     <string name="status_in_review">In review</string>
     <string name="status_done">Done</string>
 
+    <string name="task_fields">Properties</string>
+    <string name="task_fields_empty_title">No properties yet</string>
+    <string name="task_fields_empty_body">A property records something this project needs, like a cost or a client.</string>
+    <string name="task_fields_manage">Manage</string>
+    <string name="task_fields_add">Add property</string>
+    <string name="task_error_field">Could not save the property. Try again.</string>
+    <string name="field_manage_title">Properties</string>
+    <string name="field_manage_body">A property belongs to this project. Deleting one removes its value from every task in the project.</string>
+    <string name="field_add">Add property</string>
+    <string name="field_new_title">New property</string>
+    <string name="field_name_label">Name</string>
+    <string name="field_type_label">Type</string>
+    <string name="field_choices_label">Choices</string>
+    <string name="field_choices_hint">Separate choices with commas. At least two.</string>
+    <string name="field_type_text">Text</string>
+    <string name="field_type_number">Number</string>
+    <string name="field_type_date">Date</string>
+    <string name="field_type_single_select">One choice</string>
+    <string name="field_type_multi_select">Several choices</string>
+    <string name="field_type_checkbox">Checkbox</string>
+    <string name="field_type_url">Link</string>
+    <string name="field_value_none">Not set</string>
+    <string name="field_value_checked">Checked</string>
+    <string name="field_value_unchecked">Not checked</string>
+    <string name="field_delete_title">Delete this property?</string>
+    <string name="field_delete_body">Its value is removed from every task in this project. The tasks stay.</string>
+    <string name="field_number_invalid">Enter a number.</string>
+    <string name="field_url_invalid">Start the link with https:// or http://.</string>
+
     <string name="action_cancel">Cancel</string>
     <string name="action_dismiss">Dismiss</string>
     <string name="action_back">Back</string>
     <string name="action_set">Set</string>
     <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
     <string name="action_selected">Selected</string>
     <string name="action_archive">Archive</string>
 </resources>

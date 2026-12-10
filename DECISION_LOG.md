@@ -332,3 +332,25 @@ screen with no view has nothing to draw, and deleting the current view makes the
 first remaining one current. All of this lives at the top of the existing view
 options sheet, because the module header has no room left at 360dp for another
 control.
+
+## 2026-12-11: A property is defined once and holds one typed value
+
+A custom property is a project fact, not a task fact: the definition lives in
+`custom_field_definitions`, and one row per task and property lives in
+`custom_field_values`. The value row has a column per type and fills exactly
+one, so a number is never read out of a text field. The repository refuses a
+value whose type does not match its property, a URL without a scheme, a number
+that is not finite, and a choice the property does not offer.
+
+A select property takes its choices with its definition, because a select with
+no choices cannot hold anything. Choices are trimmed, deduplicated without case,
+bounded, and a name that repeats in the same project is refused.
+
+Deleting a property relies on the link cascade: the values go with it and the
+tasks stay. That is the defined behaviour, and the confirmation says so before
+it happens. Properties are edited on the task screen and managed from a sheet
+there, so the project header keeps the two controls it already had at 360dp.
+
+Backup format version 2 names the two property tables. Version 1 files still
+read, and a file whose value does not fill exactly one typed column, or points
+at a property outside its task's project, is refused whole.

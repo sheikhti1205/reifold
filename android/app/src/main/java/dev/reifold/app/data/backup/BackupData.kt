@@ -2,6 +2,8 @@ package dev.reifold.app.data.backup
 
 import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
+import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
+import dev.reifold.app.data.local.entity.CustomFieldValueEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -22,6 +24,8 @@ data class BackupData(
     val checklistItems: List<ChecklistItemEntity> = emptyList(),
     val tags: List<TagEntity> = emptyList(),
     val taskTags: List<TaskTagEntity> = emptyList(),
+    val customFieldDefinitions: List<CustomFieldDefinitionEntity> = emptyList(),
+    val customFieldValues: List<CustomFieldValueEntity> = emptyList(),
     val savedViews: List<SavedViewEntity> = emptyList(),
     val activity: List<ActivityEventEntity> = emptyList(),
     val reminders: List<ReminderEntity> = emptyList(),

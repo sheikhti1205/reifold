@@ -7,10 +7,14 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.reifold.app.ReiFoldApplication
+import dev.reifold.app.core.model.CustomFieldType
 import dev.reifold.app.core.model.Priority
+import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
+import dev.reifold.app.data.local.entity.CustomFieldValueEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.TagEntity
 import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.repository.CustomFieldRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.ReminderRepository
 import dev.reifold.app.data.repository.TagRepository
@@ -42,6 +46,7 @@ class TaskViewModel(
     private val projectRepository: ProjectRepository,
     private val reminders: ReminderRepository,
     private val tags: TagRepository,
+    private val customFields: CustomFieldRepository,
 ) : ViewModel() {
 
     data class UiState(
@@ -53,12 +58,36 @@ class TaskViewModel(
         val reminder: Instant? = null,
         val tags: List<TagEntity> = emptyList(),
         val allTags: List<TagEntity> = emptyList(),
+        val definitions: List<CustomFieldDefinitionEntity> = emptyList(),
+        val values: List<CustomFieldValueEntity> = emptyList(),
     ) {
         val statusName: String
             get() = statuses.firstOrNull { it.id == task?.statusId }?.name.orEmpty()
+
+        /** The value a task holds for one property, or null when it holds none. */
+        fun valueOf(definitionId: String): CustomFieldValueEntity? =
+            values.firstOrNull { it.fieldDefinitionId == definitionId }
     }
 
-    enum class Message { UpdateFailed, ArchiveFailed, RestoreFailed, DeleteFailed, ReminderFailed, ReminderBlocked, TagFailed }
+    enum class Message {
+        UpdateFailed,
+        ArchiveFailed,
+        RestoreFailed,
+        DeleteFailed,
+        ReminderFailed,
+        ReminderBlocked,
+        TagFailed,
+        FieldFailed,
+    }
+
+    /** Everything read once per task change, before the properties join in. */
+    private data class TaskFacts(
+        val projectName: String,
+        val statuses: List<ProjectStatusEntity>,
+        val reminder: Instant?,
+        val tags: List<TagEntity>,
+        val allTags: List<TagEntity>,
+    )
 
     private val messages = MutableStateFlow<Message?>(null)
 
@@ -75,20 +104,34 @@ class TaskViewModel(
                 flowOf(UiState(loading = false, missing = true))
             } else {
                 combine(
-                    projectRepository.observeProject(task.projectId),
-                    projectRepository.observeStatuses(task.projectId),
-                    reminders.observePending(task.id),
-                    tags.observeTaskTags(task.id),
-                    tags.observeTags(task.workspaceId),
-                ) { project, statuses, reminder, taskTags, allTags ->
+                    combine(
+                        projectRepository.observeProject(task.projectId),
+                        projectRepository.observeStatuses(task.projectId),
+                        reminders.observePending(task.id),
+                        tags.observeTaskTags(task.id),
+                        tags.observeTags(task.workspaceId),
+                    ) { project, statuses, reminder, taskTags, allTags ->
+                        TaskFacts(
+                            projectName = project?.name.orEmpty(),
+                            statuses = statuses,
+                            reminder = reminder?.triggerAt,
+                            tags = taskTags,
+                            allTags = allTags,
+                        )
+                    },
+                    customFields.observeDefinitions(task.projectId),
+                    customFields.observeValues(task.id),
+                ) { facts, definitions, values ->
                     UiState(
                         loading = false,
                         task = task,
-                        projectName = project?.name.orEmpty(),
-                        statuses = statuses,
-                        reminder = reminder?.triggerAt,
-                        tags = taskTags,
-                        allTags = allTags,
+                        projectName = facts.projectName,
+                        statuses = facts.statuses,
+                        reminder = facts.reminder,
+                        tags = facts.tags,
+                        allTags = facts.allTags,
+                        definitions = definitions,
+                        values = values,
                     )
                 }
             }
@@ -145,6 +188,49 @@ class TaskViewModel(
         tags.detach(taskId, tagId)
     }
 
+    fun setFieldText(definitionId: String, text: String?) = update(failure = Message.FieldFailed) {
+        customFields.setText(taskId, definitionId, text)
+    }
+
+    fun setFieldNumber(definitionId: String, number: Double?) = update(failure = Message.FieldFailed) {
+        customFields.setNumber(taskId, definitionId, number)
+    }
+
+    fun setFieldDate(definitionId: String, date: LocalDate?) = update(failure = Message.FieldFailed) {
+        customFields.setDate(taskId, definitionId, date)
+    }
+
+    fun setFieldCheckbox(definitionId: String, checked: Boolean?) = update(failure = Message.FieldFailed) {
+        customFields.setCheckbox(taskId, definitionId, checked)
+    }
+
+    fun setFieldUrl(definitionId: String, url: String?) = update(failure = Message.FieldFailed) {
+        customFields.setUrl(taskId, definitionId, url)
+    }
+
+    fun setFieldSelection(definitionId: String, selected: Set<String>) = update(failure = Message.FieldFailed) {
+        customFields.setSelection(taskId, definitionId, selected)
+    }
+
+    fun clearField(definitionId: String) = update(failure = Message.FieldFailed) {
+        customFields.clear(taskId, definitionId)
+    }
+
+    /**
+     * A property belongs to the project, not to the task that happened to name it,
+     * so it is created against the project the task is in.
+     */
+    fun createField(name: String, type: CustomFieldType, options: List<String>) =
+        update(failure = Message.FieldFailed) {
+            val projectId = state.value.task?.projectId
+                ?: throw IllegalStateException("The task is not loaded")
+            customFields.createDefinition(projectId, name, type, options)
+        }
+
+    fun deleteField(definitionId: String) = update(failure = Message.FieldFailed) {
+        customFields.deleteDefinition(definitionId)
+    }
+
     fun setArchived(archived: Boolean) = update(
         failure = if (archived) Message.ArchiveFailed else Message.RestoreFailed,
     ) {
@@ -198,6 +284,7 @@ class TaskViewModel(
                     projectRepository = application.container.projectRepository,
                     reminders = application.container.reminderRepository,
                     tags = application.container.tagRepository,
+                    customFields = application.container.customFieldRepository,
                 )
             }
         }

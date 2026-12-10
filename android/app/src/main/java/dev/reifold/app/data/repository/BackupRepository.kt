@@ -27,6 +27,8 @@ class BackupRepository(
         checklistItems = backupDao.checklistItems(),
         tags = backupDao.tags(),
         taskTags = backupDao.taskTags(),
+        customFieldDefinitions = backupDao.customFieldDefinitions(),
+        customFieldValues = backupDao.customFieldValues(),
         savedViews = backupDao.savedViews(),
         activity = backupDao.activity(),
         reminders = backupDao.reminders(),
@@ -40,9 +42,11 @@ class BackupRepository(
             backupDao.clearReminders()
             backupDao.clearChecklistItems()
             backupDao.clearTaskTags()
+            backupDao.clearCustomFieldValues()
             backupDao.clearTags()
             backupDao.clearSavedViews()
             backupDao.clearTasks()
+            backupDao.clearCustomFieldDefinitions()
             backupDao.clearStatuses()
             backupDao.clearProjects()
             backupDao.clearWorkspaces()
@@ -54,6 +58,8 @@ class BackupRepository(
             backupDao.insertChecklistItems(data.checklistItems)
             backupDao.insertTags(data.tags)
             backupDao.insertTaskTags(data.taskTags)
+            backupDao.insertCustomFieldDefinitions(data.customFieldDefinitions)
+            backupDao.insertCustomFieldValues(data.customFieldValues)
             backupDao.insertSavedViews(data.savedViews)
             backupDao.insertActivity(data.activity)
             backupDao.insertReminders(data.reminders)
