@@ -83,8 +83,8 @@ interface TaskDao {
     @Upsert
     suspend fun upsert(task: TaskEntity)
 
-    @Query("UPDATE tasks SET previousStatusId = statusId, statusId = :statusId, completedAt = :at, updatedAt = :at WHERE id = :id")
-    suspend fun completeInStatus(id: String, statusId: String, at: Instant)
+    @Query("UPDATE tasks SET previousStatusId = statusId, statusId = :statusId, completedAt = :at, sortKey = :sortKey, updatedAt = :at WHERE id = :id")
+    suspend fun completeInStatus(id: String, statusId: String, sortKey: Double, at: Instant)
 
     @Query(
         "UPDATE tasks SET statusId = COALESCE(previousStatusId, :fallbackStatusId), " +
@@ -110,9 +110,9 @@ interface TaskDao {
     /** Moves a task into a status that is not done, which clears any completion. */
     @Query(
         "UPDATE tasks SET statusId = :statusId, previousStatusId = NULL, " +
-            "completedAt = NULL, updatedAt = :at WHERE id = :id",
+            "completedAt = NULL, sortKey = :sortKey, updatedAt = :at WHERE id = :id",
     )
-    suspend fun moveToOpenStatus(id: String, statusId: String, at: Instant)
+    suspend fun moveToOpenStatus(id: String, statusId: String, sortKey: Double, at: Instant)
 
     @Query("UPDATE tasks SET title = :title, updatedAt = :at WHERE id = :id")
     suspend fun rename(id: String, title: String, at: Instant)

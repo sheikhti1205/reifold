@@ -100,6 +100,7 @@ class ProjectViewModel(
         ViewRenameFailed,
         ViewResetFailed,
         ViewDeleteFailed,
+        MoveFailed,
     }
 
     private val messages = MutableStateFlow<Message?>(null)
@@ -236,6 +237,23 @@ class ProjectViewModel(
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.UpdateFailed
+            }
+        }
+    }
+
+    /**
+     * A board card takes the status chosen in the move sheet. The repository
+     * writes the status and the new manual position together, so the card lands
+     * at the end of its new column instead of jumping next to an old neighbour.
+     */
+    fun moveTask(taskId: String, statusId: String) {
+        viewModelScope.launch {
+            try {
+                taskRepository.moveToStatus(taskId, statusId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.MoveFailed
             }
         }
     }

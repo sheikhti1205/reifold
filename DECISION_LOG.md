@@ -371,3 +371,15 @@ not, because the task still exists and restore must bring its steps back intact.
 A step is trimmed and bounded at 200 characters, and a blank one is refused. The
 task screen lists the steps above the notes, with the checkbox as the change and
 the Close icon as removal, so a mis-tap on a checklist cannot delete a step.
+## 2026-12-11: A board card moves without being dragged
+
+Dragging a card is still out of scope, but a board that cannot move work between
+statuses is not a board. Each card carries a move control that opens the
+project's own statuses as one group, so the move is a real choice among the
+statuses the project defines rather than a free-form target.
+
+The move writes the status and the manual position together. The position is one
+more than the largest sort key in the project, which puts the card at the end of
+the manual order instead of leaving it between two rows it no longer belongs
+with. Completing a card takes the same position, because completion is also a
+move into the done status.

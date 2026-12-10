@@ -265,6 +265,10 @@
     <string name="task_checklist_name_label">Item</string>
     <string name="checklist_remove">Remove %1$s</string>
     <string name="task_error_checklist">Could not save the checklist. Try again.</string>
+    <string name="task_error_move">Could not move the task. Try again.</string>
+    <string name="task_move">Move task</string>
+    <string name="task_move_task">Move %1$s</string>
+    <string name="task_move_status">Status</string>
     <string name="task_error_field">Could not save the property. Try again.</string>
     <string name="field_manage_title">Properties</string>
     <string name="field_manage_body">A property belongs to this project. Deleting one removes its value from every task in the project.</string>

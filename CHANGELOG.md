@@ -61,6 +61,9 @@ the browser prototype.
 - A task can carry a checklist of steps. A step keeps the order it was added in,
   ticking it changes only that step, and purging the task takes its steps with
   it.
+- A board card can be moved to another status from its own move control. The move
+  writes the status and places the card at the end of the project's manual order,
+  and completing a card writes the same position.
   A reset clears the filter, order, grouping and row details and keeps the
   layout. A project always keeps at least one view.
 - A task can be planned for a day, which is what Home's Today section reads, and

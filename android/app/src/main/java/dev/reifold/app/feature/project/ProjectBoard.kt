@@ -42,6 +42,7 @@ fun ProjectBoard(
     columns: List<ProjectViewModel.BoardColumn>,
     onOpen: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
+    onMove: (TaskEntity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -55,6 +56,7 @@ fun ProjectBoard(
                         column = column,
                         onOpen = onOpen,
                         onToggle = onToggle,
+                        onMove = onMove,
                         showEmptyBody = false,
                     )
                 }
@@ -71,6 +73,7 @@ fun ProjectBoard(
                         column = column,
                         onOpen = onOpen,
                         onToggle = onToggle,
+                        onMove = onMove,
                         showEmptyBody = true,
                         modifier = Modifier.width(ColumnWidth),
                     )
@@ -85,6 +88,7 @@ private fun BoardSection(
     column: ProjectViewModel.BoardColumn,
     onOpen: (String) -> Unit,
     onToggle: (TaskEntity) -> Unit,
+    onMove: (TaskEntity) -> Unit,
     showEmptyBody: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -114,6 +118,7 @@ private fun BoardSection(
                             completed = row.task.completedAt != null,
                             onOpen = { onOpen(row.task.id) },
                             onToggle = { onToggle(row.task) },
+                            onMove = { onMove(row.task) },
                         )
                     }
                 }

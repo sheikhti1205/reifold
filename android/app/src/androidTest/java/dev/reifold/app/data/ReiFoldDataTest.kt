@@ -285,6 +285,21 @@ class ReiFoldDataTest {
     }
 
     @Test
+    fun movingATaskGivesItAStablePositionAtTheEnd() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val first = taskRepository.createTask(project.id, statuses.first().id, "First")
+        taskRepository.createTask(project.id, statuses.first().id, "Second")
+        taskRepository.createTask(project.id, statuses.first().id, "Third")
+
+        taskRepository.moveToStatus(first.id, statuses[1].id)
+
+        val rows = taskRepository.observeTasks(project.id).first()
+        assertEquals(listOf("Second", "Third", "First"), rows.map { it.title })
+        assertEquals(statuses[1].id, rows.last().statusId)
+    }
+
+    @Test
     fun archivingATaskIsReversible() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val status = projectRepository.observeStatuses(project.id).first().first()

@@ -35,6 +35,8 @@ import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.components.Module
 import dev.reifold.app.core.design.components.ModuleMessage
+import dev.reifold.app.core.design.components.MoveStatus
+import dev.reifold.app.core.design.components.MoveTaskSheet
 import dev.reifold.app.core.design.components.ConfirmDialog
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
@@ -85,6 +87,7 @@ fun ProjectScreen(
     var filtering by rememberSaveable { mutableStateOf(false) }
     var optionsOpen by rememberSaveable { mutableStateOf(false) }
     var purging by rememberSaveable { mutableStateOf<String?>(null) }
+    var movingTaskId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val addAction: (@Composable () -> Unit)? = if (state.canAddTask) {
         {
@@ -153,6 +156,7 @@ fun ProjectScreen(
                             ProjectViewModel.Message.ViewRenameFailed -> R.string.view_error_rename
                             ProjectViewModel.Message.ViewResetFailed -> R.string.view_error_reset
                             ProjectViewModel.Message.ViewDeleteFailed -> R.string.view_error_delete
+                            ProjectViewModel.Message.MoveFailed -> R.string.task_error_move
                         },
                     ),
                     onDismiss = viewModel::messageShown,
@@ -260,6 +264,7 @@ fun ProjectScreen(
                             columns = state.columns,
                             onOpen = openTask,
                             onToggle = viewModel::toggle,
+                            onMove = { movingTaskId = it.id },
                         )
                     }
                 }
@@ -355,6 +360,26 @@ fun ProjectScreen(
                     viewModel.setPresentation(sort, group, visible)
                 },
                 onDismiss = { optionsOpen = false },
+            )
+        }
+
+        val movingTask = movingTaskId?.let { id ->
+            (state.columns.flatMap { it.rows } + state.tasks + state.archived)
+                .firstOrNull { it.task.id == id }
+                ?.task
+        }
+
+        if (movingTask != null) {
+            MoveTaskSheet(
+                taskTitle = movingTask.title,
+                statuses = state.statusOptions.map {
+                    MoveStatus(id = it.id, name = it.name, current = it.id == movingTask.statusId)
+                },
+                onSelect = { statusId ->
+                    movingTaskId = null
+                    viewModel.moveTask(movingTask.id, statusId)
+                },
+                onDismiss = { movingTaskId = null },
             )
         }
 

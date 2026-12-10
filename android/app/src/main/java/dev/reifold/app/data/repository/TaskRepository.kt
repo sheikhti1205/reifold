@@ -119,7 +119,8 @@ class TaskRepository(
             workspaceId = task.workspaceId,
             subject = task.title,
         ) {
-            taskDao.completeInStatus(taskId, status.id, clock.instant())
+            val position = nextPosition(task.projectId)
+            taskDao.completeInStatus(taskId, status.id, position, clock.instant())
         }
     }
 
@@ -342,10 +343,18 @@ class TaskRepository(
                 workspaceId = task.workspaceId,
                 subject = task.title,
             ) {
-                taskDao.moveToOpenStatus(taskId, status.id, clock.instant())
+                val position = nextPosition(task.projectId)
+                taskDao.moveToOpenStatus(taskId, status.id, position, clock.instant())
             }
         }
     }
+
+    /**
+     * A moved task takes the last position in the project, so a manual sort keeps
+     * a stable order instead of leaving the row where its old neighbour was.
+     */
+    private suspend fun nextPosition(projectId: String): Double =
+        taskDao.maxSortKey(projectId) + 1.0
 
     private fun validateTitle(title: String): String {
         val cleanTitle = title.trim().takeIf { it.isNotEmpty() }

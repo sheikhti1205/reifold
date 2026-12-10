@@ -7,12 +7,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -70,7 +74,9 @@ fun taskMetaLine(
 
 /**
  * One task line: what it is, where it belongs and whether it is done. The row
- * opens the task's context; the checkbox changes completion without leaving.
+ * opens the task's context; the checkbox changes completion without leaving. A
+ * board card can be moved to another status from the row's own control, because
+ * dragging a card is not part of this release.
  */
 @Composable
 fun TaskRow(
@@ -80,6 +86,7 @@ fun TaskRow(
     onOpen: (() -> Unit)?,
     onToggle: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onMove: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -115,6 +122,16 @@ fun TaskRow(
                     text = meta,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (onMove != null) {
+            IconButton(onClick = onMove) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_more_vert),
+                    contentDescription = stringResource(R.string.task_move_task, title),
+                    modifier = Modifier.size(Spacing.xl),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
