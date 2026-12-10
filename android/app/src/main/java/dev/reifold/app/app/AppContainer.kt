@@ -9,6 +9,7 @@ import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.BackupRepository
+import dev.reifold.app.data.repository.ChecklistRepository
 import dev.reifold.app.data.repository.CustomFieldRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.ReminderRepository
@@ -72,6 +73,12 @@ class AppContainer(context: Context) {
 
     val tagRepository = TagRepository(
         tagDao = database.tagDao(),
+        taskDao = database.taskDao(),
+        activity = activityRecorder,
+    )
+
+    val checklistRepository = ChecklistRepository(
+        checklistDao = database.checklistDao(),
         taskDao = database.taskDao(),
         activity = activityRecorder,
     )

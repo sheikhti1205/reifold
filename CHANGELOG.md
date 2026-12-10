@@ -58,6 +58,9 @@ the browser prototype.
 - A project keeps several saved views. A new view starts from the one in use and
   becomes the one the project opens with. Any view can be renamed, reset, or
   deleted, and switching views changes only which one the project opens with.
+- A task can carry a checklist of steps. A step keeps the order it was added in,
+  ticking it changes only that step, and purging the task takes its steps with
+  it.
   A reset clears the filter, order, grouping and row details and keeps the
   layout. A project always keeps at least one view.
 - A task can be planned for a day, which is what Home's Today section reads, and

@@ -9,11 +9,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.reifold.app.ReiFoldApplication
 import dev.reifold.app.core.model.CustomFieldType
 import dev.reifold.app.core.model.Priority
+import dev.reifold.app.data.local.entity.ChecklistItemEntity
 import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
 import dev.reifold.app.data.local.entity.CustomFieldValueEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.TagEntity
 import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.repository.ChecklistRepository
 import dev.reifold.app.data.repository.CustomFieldRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.ReminderRepository
@@ -47,6 +49,7 @@ class TaskViewModel(
     private val reminders: ReminderRepository,
     private val tags: TagRepository,
     private val customFields: CustomFieldRepository,
+    private val checklist: ChecklistRepository,
 ) : ViewModel() {
 
     data class UiState(
@@ -60,6 +63,7 @@ class TaskViewModel(
         val allTags: List<TagEntity> = emptyList(),
         val definitions: List<CustomFieldDefinitionEntity> = emptyList(),
         val values: List<CustomFieldValueEntity> = emptyList(),
+        val checklist: List<ChecklistItemEntity> = emptyList(),
     ) {
         val statusName: String
             get() = statuses.firstOrNull { it.id == task?.statusId }?.name.orEmpty()
@@ -78,6 +82,7 @@ class TaskViewModel(
         ReminderBlocked,
         TagFailed,
         FieldFailed,
+        ChecklistFailed,
     }
 
     /** Everything read once per task change, before the properties join in. */
@@ -121,7 +126,8 @@ class TaskViewModel(
                     },
                     customFields.observeDefinitions(task.projectId),
                     customFields.observeValues(task.id),
-                ) { facts, definitions, values ->
+                    checklist.observe(task.id),
+                ) { facts, definitions, values, steps ->
                     UiState(
                         loading = false,
                         task = task,
@@ -132,6 +138,7 @@ class TaskViewModel(
                         allTags = facts.allTags,
                         definitions = definitions,
                         values = values,
+                        checklist = steps,
                     )
                 }
             }
@@ -231,6 +238,19 @@ class TaskViewModel(
         customFields.deleteDefinition(definitionId)
     }
 
+    fun addChecklistItem(title: String) = update(failure = Message.ChecklistFailed) {
+        checklist.add(taskId, title)
+    }
+
+    fun setChecklistItemComplete(itemId: String, complete: Boolean) =
+        update(failure = Message.ChecklistFailed) {
+            checklist.setComplete(itemId, complete)
+        }
+
+    fun deleteChecklistItem(itemId: String) = update(failure = Message.ChecklistFailed) {
+        checklist.delete(itemId)
+    }
+
     fun setArchived(archived: Boolean) = update(
         failure = if (archived) Message.ArchiveFailed else Message.RestoreFailed,
     ) {
@@ -285,6 +305,7 @@ class TaskViewModel(
                     reminders = application.container.reminderRepository,
                     tags = application.container.tagRepository,
                     customFields = application.container.customFieldRepository,
+                    checklist = application.container.checklistRepository,
                 )
             }
         }

@@ -21,6 +21,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import dev.reifold.app.R
 import dev.reifold.app.core.design.components.ActionRow
+import dev.reifold.app.core.design.components.ChecklistRow
 import dev.reifold.app.core.design.components.Choice
 import dev.reifold.app.core.design.components.ChoiceRow
 import dev.reifold.app.core.design.components.ConfirmDialog
@@ -52,6 +53,7 @@ import dev.reifold.app.core.design.formatTime
 import dev.reifold.app.core.model.CustomFieldType
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.model.CustomFieldOptions
+import dev.reifold.app.data.repository.ChecklistRepository
 import dev.reifold.app.data.repository.CustomFieldRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.reminder.Notifications
@@ -90,6 +92,7 @@ fun TaskDetailScreen(
     var addingField by rememberSaveable { mutableStateOf(false) }
     var deletingFieldId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingFieldId by rememberSaveable { mutableStateOf<String?>(null) }
+    var addingChecklistItem by rememberSaveable { mutableStateOf(false) }
 
     val context = LocalContext.current
     val notificationPermission = rememberLauncherForActivityResult(
@@ -159,6 +162,7 @@ fun TaskDetailScreen(
                         TaskViewModel.Message.ReminderBlocked -> R.string.task_reminder_blocked
                         TaskViewModel.Message.TagFailed -> R.string.task_error_tag
                         TaskViewModel.Message.FieldFailed -> R.string.task_error_field
+                        TaskViewModel.Message.ChecklistFailed -> R.string.task_error_checklist
                     },
                 ),
                 onDismiss = viewModel::messageShown,
@@ -259,6 +263,34 @@ fun TaskDetailScreen(
                         empty = task.description == null,
                         onClick = { noting = true },
                     )
+                }
+
+                Module(
+                    title = stringResource(R.string.task_checklist),
+                    action = {
+                        TextButton(onClick = { addingChecklistItem = true }) {
+                            Text(stringResource(R.string.task_checklist_add))
+                        }
+                    },
+                ) {
+                    if (state.checklist.isEmpty()) {
+                        ModuleMessage(
+                            title = stringResource(R.string.task_checklist_empty_title),
+                            body = stringResource(R.string.task_checklist_empty_body),
+                        )
+                    } else {
+                        state.checklist.forEachIndexed { index, item ->
+                            if (index > 0) RowSeparator()
+                            ChecklistRow(
+                                title = item.title,
+                                complete = item.isComplete,
+                                onToggle = { complete ->
+                                    viewModel.setChecklistItemComplete(item.id, complete)
+                                },
+                                onDelete = { viewModel.deleteChecklistItem(item.id) },
+                            )
+                        }
+                    }
                 }
 
                 Module(
@@ -529,6 +561,20 @@ fun TaskDetailScreen(
             onConfirm = {
                 confirmingDelete = false
                 viewModel.delete()
+            },
+        )
+    }
+
+    if (addingChecklistItem) {
+        NameDialog(
+            title = stringResource(R.string.task_checklist_new_title),
+            label = stringResource(R.string.task_checklist_name_label),
+            confirmLabel = stringResource(R.string.action_add),
+            maxLength = ChecklistRepository.TITLE_LIMIT,
+            onDismiss = { addingChecklistItem = false },
+            onConfirm = { title ->
+                addingChecklistItem = false
+                viewModel.addChecklistItem(title)
             },
         )
     }

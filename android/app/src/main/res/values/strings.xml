@@ -257,6 +257,14 @@
     <string name="task_fields_empty_body">A property records something this project needs, like a cost or a client.</string>
     <string name="task_fields_manage">Manage</string>
     <string name="task_fields_add">Add property</string>
+    <string name="task_checklist">Checklist</string>
+    <string name="task_checklist_add">Add item</string>
+    <string name="task_checklist_empty_title">No items yet</string>
+    <string name="task_checklist_empty_body">Break the task into steps you can tick off.</string>
+    <string name="task_checklist_new_title">New item</string>
+    <string name="task_checklist_name_label">Item</string>
+    <string name="checklist_remove">Remove %1$s</string>
+    <string name="task_error_checklist">Could not save the checklist. Try again.</string>
     <string name="task_error_field">Could not save the property. Try again.</string>
     <string name="field_manage_title">Properties</string>
     <string name="field_manage_body">A property belongs to this project. Deleting one removes its value from every task in the project.</string>

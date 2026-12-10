@@ -354,3 +354,20 @@ there, so the project header keeps the two controls it already had at 360dp.
 Backup format version 2 names the two property tables. Version 1 files still
 read, and a file whose value does not fill exactly one typed column, or points
 at a property outside its task's project, is refused whole.
+
+## 2026-12-11: A checklist step belongs to its task
+
+Checklist items are rows of their own, not text inside the task, so a step can be
+ticked without rewriting the task and the order survives a restart. A step keeps
+the order it was added in through `sortKey`, which is one greater than the
+largest key on the task; removing a step leaves no gap a later add would collide
+with.
+
+Ticking a step writes one `UPDATED` line in the Inbox, and asking for the state a
+step already has writes none, the same rule tags follow. Removing the task for
+good takes its steps through the foreign key cascade; moving it to the trash does
+not, because the task still exists and restore must bring its steps back intact.
+
+A step is trimmed and bounded at 200 characters, and a blank one is refused. The
+task screen lists the steps above the notes, with the checkbox as the change and
+the Close icon as removal, so a mis-tap on a checklist cannot delete a step.

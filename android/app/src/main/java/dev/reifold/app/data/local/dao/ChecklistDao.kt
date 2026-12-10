@@ -13,6 +13,9 @@ interface ChecklistDao {
     @Query("SELECT * FROM checklist_items WHERE taskId = :taskId ORDER BY sortKey, createdAt")
     fun observeForTask(taskId: String): Flow<List<ChecklistItemEntity>>
 
+    @Query("SELECT * FROM checklist_items WHERE id = :id")
+    suspend fun find(id: String): ChecklistItemEntity?
+
     @Query("SELECT COALESCE(MAX(sortKey), 0.0) FROM checklist_items WHERE taskId = :taskId")
     suspend fun maxSortKey(taskId: String): Double
 
