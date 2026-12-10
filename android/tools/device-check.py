@@ -353,7 +353,7 @@ def main():
     add_task("Write the brief", due_today=True)
     expect("Write the brief", "the added task")
     expect("Backlog", "the task's status")
-    expect("due", "the task's due date")
+    expect("Due", "the task's due date")
     screenshot("09-project-task")
 
     tap_text("Filter")
@@ -402,12 +402,12 @@ def main():
     expect("DETAILS", "the task's own screen")
     expect("Launch", "the task's project on its screen")
     expect("Backlog", "the task's status on its screen")
-    expect("Archive task", "the task's archive action")
+    expect_revealed("Archive task", "the task's archive action")
     screenshot("15-task-detail")
 
     tap_text("Archive task")
     tap_text("Archive")
-    expect("Restore task", "the archived task's restore action")
+    expect_revealed("Restore task", "the archived task's restore action")
     screenshot("16-task-archived")
 
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
@@ -420,9 +420,9 @@ def main():
     screenshot("17-project-archived")
 
     tap_text("Write the brief")
-    expect("Restore task", "the archived task's own screen")
+    expect_revealed("Restore task", "the archived task's own screen")
     tap_text("Restore task")
-    expect("Archive task", "the restored task's archive action")
+    expect_revealed("Archive task", "the restored task's archive action")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     expect("Backlog", "the restored task back in its project")
