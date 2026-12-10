@@ -11,6 +11,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +24,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -47,6 +50,7 @@ import dev.reifold.app.core.design.components.BrandMark
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.SectionLabel
 import dev.reifold.app.core.design.theme.AccentOption
+import dev.reifold.app.core.design.theme.DisplayDensity
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.design.theme.ThemeMode
 import dev.reifold.app.core.design.theme.accentPreviewColor
@@ -79,11 +83,13 @@ private val AccentChoices = listOf(
     AccentChoice(AccentOption.CLAY, R.string.accent_clay),
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun YouScreen(
     appearance: AppearanceSettings,
     onThemeModeChange: (ThemeMode) -> Unit,
     onAccentChange: (AccentOption) -> Unit,
+    onDensityChange: (DisplayDensity) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -135,6 +141,27 @@ fun YouScreen(
                     selected = appearance.accent == choice.accent,
                     onClick = { onAccentChange(choice.accent) },
                     modifier = Modifier.weight(1f),
+                )
+            }
+        }
+
+        SectionLabel(
+            text = stringResource(R.string.you_density),
+            modifier = Modifier.padding(top = Spacing.sm),
+        )
+        Text(
+            text = stringResource(R.string.you_density_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            DisplayDensity.entries.forEach { option ->
+                FilterChip(
+                    selected = appearance.density == option,
+                    onClick = { onDensityChange(option) },
+                    label = { Text(stringResource(option.labelRes)) },
                 )
             }
         }

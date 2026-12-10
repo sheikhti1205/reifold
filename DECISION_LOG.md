@@ -383,3 +383,17 @@ more than the largest sort key in the project, which puts the card at the end of
 the manual order instead of leaving it between two rows it no longer belongs
 with. Completing a card takes the same position, because completion is also a
 move into the done status.
+## 2026-12-11: Density changes space, not type
+
+Density is an appearance setting of three steps: compact, comfortable and relaxed.
+Each step sets a row's minimum height and its vertical padding, and nothing else.
+Text size follows the device font scale, so a person who needs larger text still
+gets it whatever density they pick, and the two settings cannot fight each other.
+Compact is the floor at 48dp, which is the touch target every other control
+already meets.
+
+The setting is stored beside the theme and the accent, so it survives relaunch
+without a database change, and it reaches the lists through one composition
+local rather than a parameter on every screen. Task rows, checklist steps and
+Inbox lines read it; a settings row that is not a list of work keeps its own
+height.

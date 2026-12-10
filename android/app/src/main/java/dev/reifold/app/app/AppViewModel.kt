@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.reifold.app.core.design.theme.AccentOption
+import dev.reifold.app.core.design.theme.DisplayDensity
 import dev.reifold.app.core.design.theme.ThemeMode
 import dev.reifold.app.core.preferences.AppearancePreferences
 import dev.reifold.app.core.preferences.AppearanceSettings
@@ -28,5 +29,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAccent(accent: AccentOption) {
         viewModelScope.launch { preferences.setAccent(accent) }
+    }
+
+    fun setDensity(density: DisplayDensity) {
+        viewModelScope.launch { preferences.setDensity(density) }
     }
 }

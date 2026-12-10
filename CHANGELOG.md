@@ -16,6 +16,9 @@ the browser prototype.
 - Workspace bar with the mark, the workspace name and a statement that the data
   is on this device.
 - Light, dark and AMOLED themes with four accents that persist across restarts.
+- Three row densities, compact, comfortable and relaxed, chosen in You and kept
+  across restarts. Density changes the space a row takes, not its text size, so
+  the device font setting still applies.
 - Design tokens for colour, type, shape and spacing, with contrast tests that
   fail the build below WCAG AA.
 - Folded-tile mark, adaptive launcher icon and themed-icon layer.

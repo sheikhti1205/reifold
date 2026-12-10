@@ -10,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import dev.reifold.app.core.design.theme.LocalDisplayDensity
 import dev.reifold.app.core.design.theme.Spacing
 
 /**
@@ -23,11 +23,12 @@ fun ActivityRow(
     action: String,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDisplayDensity.current
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
-            .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            .heightIn(min = density.rowMinHeight)
+            .padding(horizontal = Spacing.lg, vertical = density.rowVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Text(

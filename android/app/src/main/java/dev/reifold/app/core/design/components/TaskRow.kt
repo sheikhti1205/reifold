@@ -19,11 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import dev.reifold.app.R
 import dev.reifold.app.core.design.formatDate
 import dev.reifold.app.core.design.formatDateTime
+import dev.reifold.app.core.design.theme.LocalDisplayDensity
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.data.view.TaskProperty
@@ -88,11 +88,12 @@ fun TaskRow(
     modifier: Modifier = Modifier,
     onMove: (() -> Unit)? = null,
 ) {
+    val density = LocalDisplayDensity.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier)
-            .heightIn(min = 56.dp)
+            .heightIn(min = density.rowMinHeight)
             .padding(start = if (onToggle == null) Spacing.lg else Spacing.xs, end = Spacing.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -102,7 +103,7 @@ fun TaskRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = Spacing.sm),
+                .padding(vertical = density.rowVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Text(

@@ -48,11 +48,13 @@ class MainActivity : ComponentActivity() {
             ReiFoldTheme(
                 themeMode = appearance.themeMode,
                 accent = appearance.accent,
+                density = appearance.density,
             ) {
                 ReiFoldApp(
                     appearance = appearance,
                     onThemeModeChange = viewModel::setThemeMode,
                     onAccentChange = viewModel::setAccent,
+                    onDensityChange = viewModel::setDensity,
                     sharedText = sharedText,
                     onSharedTextConsumed = { sharedText = null },
                 )

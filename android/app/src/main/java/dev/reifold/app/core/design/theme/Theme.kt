@@ -10,6 +10,7 @@ import androidx.compose.material3.MotionScheme
 fun ReiFoldTheme(
     themeMode: ThemeMode,
     accent: AccentOption = AccentOption.SLATE,
+    density: DisplayDensity = DisplayDensity.DEFAULT,
     content: @Composable () -> Unit,
 ) {
     val resolved = resolveTheme(
@@ -18,7 +19,10 @@ fun ReiFoldTheme(
         systemInDarkTheme = isSystemInDarkTheme(),
     )
 
-    CompositionLocalProvider(LocalSemanticColors provides resolved.semanticColors) {
+    CompositionLocalProvider(
+        LocalSemanticColors provides resolved.semanticColors,
+        LocalDisplayDensity provides density,
+    ) {
         MaterialTheme(
             colorScheme = resolved.colorScheme,
             // Expressive springs: movement settles with a small overshoot, while

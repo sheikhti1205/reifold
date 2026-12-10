@@ -17,8 +17,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.reifold.app.R
+import dev.reifold.app.core.design.theme.LocalDisplayDensity
 import dev.reifold.app.core.design.theme.Spacing
 
 /**
@@ -34,10 +34,11 @@ fun ChecklistRow(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val density = LocalDisplayDensity.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = density.rowMinHeight)
             .padding(start = Spacing.sm, end = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {

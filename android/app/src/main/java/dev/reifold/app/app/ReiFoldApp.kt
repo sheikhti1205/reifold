@@ -27,6 +27,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.core.design.components.QuickCaptureDialog
 import dev.reifold.app.core.design.components.WorkspaceBar
 import dev.reifold.app.core.design.theme.AccentOption
+import dev.reifold.app.core.design.theme.DisplayDensity
 import dev.reifold.app.core.design.theme.ThemeMode
 import dev.reifold.app.core.preferences.AppearanceSettings
 import dev.reifold.app.feature.capture.QuickCaptureViewModel
@@ -48,6 +49,7 @@ fun ReiFoldApp(
     appearance: AppearanceSettings,
     onThemeModeChange: (ThemeMode) -> Unit,
     onAccentChange: (AccentOption) -> Unit,
+    onDensityChange: (DisplayDensity) -> Unit,
     sharedText: String? = null,
     onSharedTextConsumed: () -> Unit = {},
 ) {
@@ -119,6 +121,7 @@ fun ReiFoldApp(
                             appearance = appearance,
                             onThemeModeChange = onThemeModeChange,
                             onAccentChange = onAccentChange,
+                            onDensityChange = onDensityChange,
                             modifier = contentModifier,
                         )
                     }
