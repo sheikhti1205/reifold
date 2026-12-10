@@ -123,12 +123,14 @@ class ProjectEditTest {
     }
 
     @Test
-    fun aBlankNameIsRefused() = runBlocking {
-        val project = projectRepository.createProject(workspaceId, "Launch")
+    fun aBlankNameIsRefused() {
+        runBlocking {
+            val project = projectRepository.createProject(workspaceId, "Launch")
 
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
-                projectRepository.updateProject(project, "   ", null, null, false)
+            assertThrows(IllegalArgumentException::class.java) {
+                runBlocking {
+                    projectRepository.updateProject(project, "   ", null, null, false)
+                }
             }
         }
     }
