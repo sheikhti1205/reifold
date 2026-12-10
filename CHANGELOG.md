@@ -143,3 +143,11 @@ the browser prototype.
 - The emulator walkthrough retries a row tap the emulator dropped, and reports the
   screen it expected rather than a section title, so a slow tap does not read as a
   broken product.
+- A backup is written through the system save picker, and the walkthrough wipes the
+  app, reads its empty workspace, restores that file and reads the task, project and
+  count back out of it. The restore confirmation says Replace and restore, so no two
+  controls share one word.
+- The exported database schemas for versions one and two are kept in the
+  repository. A device test replays a real version 1 database, applies the trash
+  migration and has Room validate the result against the version 2 schema, then
+  reads the task back.

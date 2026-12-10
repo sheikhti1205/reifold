@@ -452,3 +452,30 @@ rotation does not fold the list back up.
 
 The bound is a drawing decision, not a data one: nothing is filtered, sorted
 differently or left out of a count, search or backup.
+## 2026-12-11: The backup check proves the file, not the screen
+
+The walkthrough now writes a backup through the system save picker while the task is
+still open, wipes the application with pm clear, reads the empty workspace, and then
+restores the file and reads the task, its project and the project's count from it.
+The snapshot is taken before the task is completed and the project archived, so what
+comes back can only have come from the file.
+
+The restore dialog's confirm button now says Replace and restore. The page control
+and the dialog button were both called Restore, which reads as one word for two
+different actions and makes an automated tap ambiguous.
+
+The check also opens a project or a task by reading the hierarchy after each tap and
+tapping again from the list that is still on screen. A loaded emulator can swallow an
+injected tap while the previous screen settles, and the walkthrough previously read
+that as a broken product.
+## 2026-12-11: The schema files are part of the repository
+
+Room was already exporting a schema for every build, but the files only existed on a
+CI runner, so the migration to the trash had no starting point and nothing compared a
+schema change with the version it claims. Both files now sit in the repository and the
+test assets, and a device test creates a real version 1 database, inserts a project, a
+status and a task, applies the migration and lets Room compare the result with the
+version 2 schema before reading the row back.
+
+This is also the guard for later versions: a change to an entity without a version bump
+now changes a file that is in the diff.

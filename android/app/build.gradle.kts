@@ -33,6 +33,10 @@ android {
         buildConfig = true
     }
 
+    // The migration test replays the schemas exported below, so they ship in the
+    // test assets. Room writes them into schemas/ on every build.
+    sourceSets.getByName("androidTest").assets.srcDir("$projectDir/schemas")
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
