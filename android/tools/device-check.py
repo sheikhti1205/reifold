@@ -400,6 +400,18 @@ def checked(text):
     return False
 
 
+def unlabelled_controls():
+    """Controls a screen reader would reach without hearing what they do."""
+    missing = []
+    for node in dump_settled().iter("node"):
+        if node.get("clickable") != "true" or node.get("enabled") == "false":
+            continue
+        label = (node.get("text") or "").strip() or (node.get("content-desc") or "").strip()
+        if not label:
+            missing.append(node.get("class") or "control")
+    return missing
+
+
 def screenshot(name):
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, f"{name}.png")
@@ -521,12 +533,65 @@ def launch():
         time.sleep(1)
 
 
+def reminder_clock():
+    """The device's clock a minute and a half ahead, as hour and minute."""
+    raw = adb("shell", "date", "+%H:%M").strip()
+    hour, minute = raw.split(":")
+    total = (int(hour) * 60 + int(minute) + 2) % (24 * 60)
+    return total // 60, total % 60
+
+
+def wait_for_notification(timeout=300):
+    """Poll the notification shade until ReiFold posts something."""
+    waited = 0
+    while waited < timeout:
+        if PACKAGE in adb("shell", "dumpsys", "notification", "--noredact"):
+            return True
+        time.sleep(10)
+        waited += 10
+    return False
+
+
+def set_reminder_time(hour, minute):
+    """Enter the reminder's time through the picker's text mode."""
+    toggle = None
+    for node in dump_settled().iter("node"):
+        if "text input" in (node.get("content-desc") or "").lower():
+            toggle = node
+            break
+    if toggle is None:
+        capture_failure("the time picker's text mode")
+        raise SystemExit("the time picker has no text mode")
+    tap_node(toggle)
+    time.sleep(0.5)
+    tree = dump_settled()
+    fields = [node for node in tree.iter("node") if node.get("class") == "android.widget.EditText"]
+    if len(fields) < 2:
+        capture_failure("the reminder time fields")
+        raise SystemExit("the time picker has no hour and minute fields")
+    for field, value in ((fields[0], hour), (fields[1], minute)):
+        tap_node(field)
+        time.sleep(0.3)
+        adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
+        for _ in range(3):
+            adb("shell", "input", "keyevent", "KEYCODE_DEL")
+        adb("shell", "input", "text", f"{value:02d}")
+        time.sleep(0.3)
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.5)
+    tap_text("Set")
+
+
 def main():
     adb("install", "-r", sys.argv[1])
     adb("shell", "pm", "clear", PACKAGE)
     # A starved emulator can raise a launcher "isn't responding" dialog over the
     # app, which swallows every tap behind it. Keep error dialogs off the screen.
     adb("shell", "settings", "put", "global", "hide_error_dialogs", "1")
+    # The reminder's time picker follows the device clock setting, and the
+    # walkthrough types the hour and minute, so the whole run keeps a 24 hour clock.
+    adb("shell", "settings", "put", "system", "time_12_24", "24")
     launch()
 
     if not resumed_activity().startswith(PACKAGE):
@@ -756,6 +821,44 @@ def main():
     time.sleep(0.5)
     screenshot("15b-task-start-date")
 
+    # The gate says a new install receives a reminder, so one is set for the next
+    # minute and the app is left in the background until the system posts it.
+    reveal("Reminder")
+    tap_text("Reminder")
+    time.sleep(1.5)
+    for _ in range(3):
+        allow = find(dump_settled(), "Allow")
+        if allow is None:
+            break
+        tap_node(allow)
+        time.sleep(1.5)
+    expect("Set", "the reminder date picker")
+    tap_text("Set")
+    expect("Set a time", "the reminder time picker")
+    remind_hour, remind_minute = reminder_clock()
+    set_reminder_time(remind_hour, remind_minute)
+    time.sleep(1)
+    screenshot("15c-reminder-set")
+    if find(dump_settled(), f"{remind_hour:02d}:{remind_minute:02d}") is None:
+        capture_failure("the reminder row")
+        raise SystemExit("the reminder was not kept on the task")
+    print(f"ok: a reminder was set for {remind_hour:02d}:{remind_minute:02d}", flush=True)
+
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    if not wait_for_notification():
+        capture_failure("the reminder notification")
+        raise SystemExit("the reminder did not arrive")
+    print(f"ok: the reminder arrived as a notification", flush=True)
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(1)
+    screenshot("15d-reminder-notification")
+    adb("shell", "cmd", "statusbar", "collapse")
+    time.sleep(0.5)
+    launch()
+    time.sleep(1.5)
+    if find(dump_settled(), "DETAILS") is None:
+        open_task("Write the brief", "the task after the reminder arrived")
+
     tap_text("Archive task")
     tap_text("Archive")
     expect_revealed("Restore task", "the archived task's restore action")
@@ -841,6 +944,7 @@ def main():
     expect("Write the brief", "the task in the activity list")
     expect("Completed", "the completion in the activity list")
     expect("Restored", "the restore in the activity list")
+    expect("Reminder set", "the reminder in the activity list")
     expect("Launch", "the project in the activity list")
     expect("Archived", "the archive in the activity list")
     screenshot("22-inbox")
@@ -950,6 +1054,18 @@ def main():
     adb("shell", "wm", "size", "reset")
     time.sleep(1.5)
 
+    # A screen reader should hear what every control does. Each destination with
+    # real content is opened and its clickable controls are read; one whose text
+    # and description are both empty would read as nothing at all.
+    for label in ("Home", "Work", "My Tasks", "Inbox", "You"):
+        tap_navigation(label)
+        time.sleep(0.4)
+        missing = unlabelled_controls()
+        if missing:
+            capture_failure(f"unlabelled controls on {label}")
+            raise SystemExit(f"{label} has controls with no name: {sorted(set(missing))}")
+    print("ok: every destination names its controls", flush=True)
+
     # The narrowest phone the product supports is 360 dp wide. Each destination is
     # opened at that width and archived, so a control that sits off the right edge
     # is visible in the run rather than only in a review.
@@ -959,7 +1075,7 @@ def main():
     expect("Nothing is overdue", "Home at 360 dp")
     screenshot("25b-narrow-home")
     tap_navigation("My Tasks")
-    expect("MY TASKS", "My Tasks at 360 dp")
+    expect("ALL TASKS", "My Tasks at 360 dp")
     screenshot("25c-narrow-my-tasks")
     tap_navigation("You")
     expect("PROFILE", "You at 360 dp")
