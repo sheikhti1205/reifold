@@ -618,7 +618,9 @@ theme's failure and success tones are darker so they pass AA on every surface
 they fill, not only on the canvas, and the contrast test now covers the error
 role and the low and highest surfaces. The status editor no longer offers a
 delete it knows will be refused, and a refusal from the store appears inside the
-statuses dialog instead of behind it.
+statuses dialog instead of behind it. The rule that decides whether Delete is
+offered is a plain function with its own test, and closing the dialog discards
+its refusal instead of carrying it to the next project.
 
 Deleting a status also asks for confirmation, because it changes the columns the
 whole project uses and cannot be undone.

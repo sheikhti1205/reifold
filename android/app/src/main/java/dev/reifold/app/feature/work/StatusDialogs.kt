@@ -157,6 +157,26 @@ private fun StatusRow(
 }
 
 /**
+ * Why a status may not be deleted, or null when it may. A project keeps one
+ * column that takes new work and one that finishes it, so the last of either
+ * kind stays.
+ */
+internal fun statusDeleteBlockedReason(
+    statuses: List<ProjectStatusEntity>,
+    status: ProjectStatusEntity,
+): Int? {
+    val finishes = status.category == StatusCategory.DONE
+    val onlyOfItsKind = statuses.count {
+        (it.category == StatusCategory.DONE) == finishes
+    } == 1
+    return when {
+        !onlyOfItsKind -> null
+        finishes -> R.string.status_delete_blocked_done
+        else -> R.string.status_delete_blocked_open
+    }
+}
+
+/**
  * One status, added or edited. A new status chooses its category because that is
  * what completion means; an existing one keeps it, so a rename cannot move progress.
  */

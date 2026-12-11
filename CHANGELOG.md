@@ -159,7 +159,7 @@ the browser prototype.
   opens without that memory, so the work in it is not refused.
 - The status editor does not offer Delete for the only column of its kind, and
   says why; a refusal from the store appears inside the statuses dialog rather
-  than behind it.
+  than behind it, and closes with it rather than following to another project.
 - A backup file is refused when a choice property carries a value outside its
   offered choices, or when two properties in one scope differ only by spacing
   and case.

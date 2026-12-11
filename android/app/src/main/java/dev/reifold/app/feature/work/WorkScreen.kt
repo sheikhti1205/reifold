@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,7 +53,6 @@ import dev.reifold.app.core.design.components.SectionLabel
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.design.theme.projectMarker
 import dev.reifold.app.core.model.ProjectColour
-import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.model.ProjectGroup
 import dev.reifold.app.data.model.ProjectSummary
@@ -85,12 +83,6 @@ fun WorkScreen(
         }
     } else {
         null
-    }
-    // A status failure belongs to the project whose dialog was open. Opening
-    // another project's statuses starts clean rather than showing the last one's
-    // refusal.
-    LaunchedEffect(statusesOf) {
-        if (statusesOf != null && statusFailure != null) viewModel.messageShown()
     }
     val editing = (state.projects + state.archived)
         .map { it.project }
@@ -257,7 +249,12 @@ fun WorkScreen(
                 statuses = statuses,
                 failure = statusFailure?.let { stringResource(it.textRes) },
                 onDismissFailure = viewModel::messageShown,
-                onDismiss = { statusesOf = null },
+                onDismiss = {
+                    statusesOf = null
+                    // A refusal belongs to this project's dialog. Closing it
+                    // discards it rather than carrying it to the next one.
+                    if (statusFailure != null) viewModel.messageShown()
+                },
                 onEdit = { editingStatusId = it.id },
                 onMove = { status, up -> viewModel.moveStatus(status.id, up) },
                 onAdd = { addingStatus = true },
@@ -266,19 +263,9 @@ fun WorkScreen(
 
         val editingStatus = statuses.firstOrNull { it.id == editingStatusId }
         if (editingStatus != null) {
-            val finishes = editingStatus.category == StatusCategory.DONE
-            val onlyOfItsKind = statuses.count {
-                (it.category == StatusCategory.DONE) == finishes
-            } == 1
             StatusEditDialog(
                 status = editingStatus,
-                deleteBlockedBy = if (!onlyOfItsKind) {
-                    null
-                } else if (finishes) {
-                    R.string.status_delete_blocked_done
-                } else {
-                    R.string.status_delete_blocked_open
-                },
+                deleteBlockedBy = statusDeleteBlockedReason(statuses, editingStatus),
                 onDismiss = { editingStatusId = null },
                 onSave = { name, colour, _ ->
                     editingStatusId = null

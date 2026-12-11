@@ -188,6 +188,7 @@ class BackupRestoreTest {
         tasks(source).completeTask(task.id, done.id)
 
         projects(source).deleteStatus(waiting.id)
+        assertNull(source.taskDao().find(task.id)?.previousStatusId)
 
         val decoded = BackupCodec.decode(BackupCodec.encode(backups(source).snapshot()))
         assertTrue(decoded is BackupDecode.Valid)
@@ -197,6 +198,5 @@ class BackupRestoreTest {
             listOf("From the backup"),
             clean.taskDao().observeActive().first().map { it.title },
         )
-        assertNull(clean.taskDao().observeActive().first().single().previousStatusId)
     }
 }
