@@ -434,17 +434,17 @@ def tap_chip(text):
     return False
 
 
-def visible_controls():
-    """The controls the screen fully shows, in the order it reads them.
+def visible_controls(tree=None):
+    """The controls the screen fully shows, as (node, label, bounds).
 
     A Compose row or navigation item usually holds its label in a child, and a
     screen reader reads the whole subtree, so a control is named when anything
     inside it carries text or a description. A row cut off by the edge of a
     scroll view drops its clipped children from the dump, so only a control that
-    fits inside the screen is judged. A control nested inside another is left
-    out, because a screen reader reaches the outer one first.
+    fits inside the screen is judged.
     """
-    tree = dump_settled()
+    if tree is None:
+        tree = dump_settled()
     parents = {child: parent for parent in tree.iter() for child in parent}
     controls = []
     for node in tree.iter("node"):
@@ -452,8 +452,6 @@ def visible_controls():
             continue
         bounds = node_bounds(node)
         if bounds is None or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
-            continue
-        if any(part.get("clickable") == "true" for part in node.findall(".//node")):
             continue
         ancestor = parents.get(node)
         while ancestor is not None and ancestor.tag == "node":
@@ -476,9 +474,9 @@ def visible_controls():
             if part
         ) or next(
             (
-                (part.get("text") or "").strip()
-                for part in node.findall(".//node")
-                if (part.get("text") or "").strip()
+                ((part.get("text") or part.get("content-desc") or "").strip())
+                for part in node.iter("node")
+                if (part.get("text") or part.get("content-desc") or "").strip()
             ),
             "",
         )
@@ -492,21 +490,34 @@ def unlabelled_controls():
 
 
 def focus_order_problems():
-    """Pairs the reading order puts out of step with the screen.
+    """Pairs of controls one container lists against the way it draws them.
 
     uiautomator walks the accessibility tree, which is the order a screen reader
-    hears. A control lower on the screen is not read before one above it, and
-    within one band of rows a control further right is not read before one to
-    its left.
+    hears. Inside one container the tree should follow the screen: an upper row
+    before a lower one, and in one band of rows the left control before the
+    right. Containers are judged apart, because the shell composes the screen
+    before the bars around it, and a control wrapped in a clickable parent is
+    read as part of that parent, so only leaves are compared.
     """
+    tree = dump_settled()
+    parents = {child: parent for parent in tree.iter() for child in parent}
+    groups = {}
+    for node, label, bounds in visible_controls(tree):
+        if any(part.get("clickable") == "true" for part in node.findall(".//node")):
+            continue
+        holder = parents.get(node)
+        while holder is not None and holder.get("clickable") == "true":
+            holder = parents.get(holder)
+        groups.setdefault(id(holder), []).append((label, bounds))
     problems = []
-    controls = visible_controls()
-    for (_, first, a), (_, second, b) in zip(controls, controls[1:]):
-        same_band = a[1] < b[3] and b[1] < a[3]
-        if same_band and b[0] < a[0] - 4:
-            problems.append((first, second))
-        elif not same_band and b[1] < a[1] - 4:
-            problems.append((first, second))
+    for controls in groups.values():
+        for (first, a), (second, b) in zip(controls, controls[1:]):
+            same_band = a[1] < b[3] and b[1] < a[3]
+            if same_band:
+                if b[0] < a[0] - 4:
+                    problems.append((first, second))
+            elif b[1] < a[1] - 4:
+                problems.append((first, second))
     return problems
 
 
@@ -740,15 +751,22 @@ def main():
     expect("No projects yet", "Work before rotating")
     adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
     adb("shell", "settings", "put", "system", "user_rotation", "1")
-    time.sleep(3)
-    tree = dump_settled()
-    if not rail_labels(tree):
+    time.sleep(2)
+    # A starved emulator can still be drawing the rotation when the first dump
+    # lands, so the rail is looked for over a few reads.
+    rail = []
+    for _ in range(6):
+        rail = rail_labels(dump_settled())
+        if rail:
+            break
+        time.sleep(1)
+    if not rail:
         capture_failure("the landscape window")
         raise SystemExit("the landscape window did not show the navigation rail")
     expect("No projects yet", "Work after rotating")
     screenshot("07g-work-landscape")
     adb("shell", "settings", "put", "system", "user_rotation", "0")
-    time.sleep(3)
+    time.sleep(2)
     expect("No projects yet", "Work after rotating back")
     adb("shell", "settings", "put", "system", "accelerometer_rotation", "1")
     time.sleep(0.5)
