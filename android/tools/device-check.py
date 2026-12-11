@@ -439,11 +439,30 @@ def unlabelled_controls():
 
     A Compose row or navigation item usually holds its label in a child, and a
     screen reader reads the whole subtree, so a control is named when anything
-    inside it carries text or a description.
+    inside it carries text or a description. A row cut off by the edge of a
+    scroll view drops its clipped children from the dump, so only a control that
+    fits inside the screen is judged.
     """
+    tree = dump_settled()
+    parents = {child: parent for parent in tree.iter() for child in parent}
     missing = []
-    for node in dump_settled().iter("node"):
+    for node in tree.iter("node"):
         if node.get("clickable") != "true" or node.get("enabled") == "false":
+            continue
+        bounds = node_bounds(node)
+        if bounds is None or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
+            continue
+        ancestor = parents.get(node)
+        while ancestor is not None and ancestor.tag == "node":
+            outer = node_bounds(ancestor)
+            if outer is not None and (
+                bounds[0] < outer[0] or bounds[1] < outer[1]
+                or bounds[2] > outer[2] or bounds[3] > outer[3]
+            ):
+                bounds = None
+                break
+            ancestor = parents.get(ancestor)
+        if bounds is None:
             continue
         named = any(
             (part.get("text") or "").strip() or (part.get("content-desc") or "").strip()
