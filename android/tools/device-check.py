@@ -967,7 +967,7 @@ def main():
     time.sleep(1.5)
     screenshot("18d-save-picker")
     save_backup()
-    expect("Backup saved.", "the backup written through the system picker")
+    expect_revealed("Backup saved.", "the backup written through the system picker")
     backups = backup_files()
     if not backups:
         raise SystemExit("the backup file is not in Downloads")
@@ -1046,7 +1046,10 @@ def main():
     expect("Restore this backup?", "the restore confirmation")
     screenshot("23b-restore-confirm")
     tap_text("Replace and restore")
-    expect("Restored. Everything from the file is now on this device.", "the backup applied")
+    expect_revealed(
+        "Restored. Everything from the file is now on this device.",
+        "the backup applied",
+    )
     screenshot("23c-restored")
 
     tap_navigation("Home")
