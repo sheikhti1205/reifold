@@ -150,12 +150,16 @@ the browser prototype.
 - Deleting a status asks for confirmation first. The refusal names every reason:
   the status still holds tasks, or the project would lose its only column that
   takes new work or its only column that finishes work.
-- A project can no longer be left without a column that can finish work, in the
-  store or in a backup file. A finished task that remembered a deleted column is
-  forgotten by it, so reopening lands in a column the project still has, and the
-  file that task exports can be restored again. A file from a build that allowed
-  deleting the last finished column opens with a finished column added, so the
-  work in it is not refused.
+- A project can no longer be left without a column that can finish work or one
+  that can take new work, in the store or in a backup file. A finished task that
+  remembered a deleted column is forgotten by it, so reopening lands in a column
+  the project still has, and the file that task exports can be restored again. A
+  file from a build that allowed deleting either of those columns opens with the
+  missing column added, and a task that remembers an id the file does not carry
+  opens without that memory, so the work in it is not refused.
+- The status editor does not offer Delete for the only column of its kind, and
+  says why; a refusal from the store appears inside the statuses dialog rather
+  than behind it.
 - A backup file is refused when a choice property carries a value outside its
   offered choices, or when two properties in one scope differ only by spacing
   and case.
@@ -229,7 +233,8 @@ the browser prototype.
 - Restoring a backup refuses the states the database would refuse: duplicate tag
   names or ids, duplicate checklist ids or tag links, a missing or second personal
   workspace, a saved view tied to another workspace's project, a previous status
-  from another project, a tag and task from different workspaces, a project with
-  no status, two pending reminders for one task, two properties with one name,
+  from another project, a tag and task from different workspaces, a project
+  without a status or without one of the two kinds it needs, two pending
+  reminders for one task, two properties with one name,
   and a custom value stored in a column its property does not read. A refused file
   leaves the existing data untouched.

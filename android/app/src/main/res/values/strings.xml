@@ -126,13 +126,15 @@
     <string name="status_move_down">Move down</string>
     <string name="status_delete">Delete status</string>
     <string name="status_delete_title">Delete this status?</string>
-    <string name="status_delete_body">A status can be deleted when it holds no tasks. The project keeps one status for new work and one for finished work.</string>
+    <string name="status_delete_body">A status can be deleted when it holds no tasks, including tasks in the trash. The project keeps one status for new work and one for finished work.</string>
+    <string name="status_delete_blocked_open">This is the only status that can take new work, so it stays.</string>
+    <string name="status_delete_blocked_done">This is the only status that can finish work, so it stays.</string>
     <string name="status_category">Category</string>
     <string name="status_category_not_started">Not started</string>
     <string name="status_category_active">Active</string>
     <string name="status_category_done">Done</string>
     <string name="status_error_update">Could not update the statuses. Try again.</string>
-    <string name="status_error_delete">This status cannot be deleted. Move its tasks first, and keep one status for new work and one for finished work.</string>
+    <string name="status_error_delete">This status cannot be deleted. Move or delete its tasks first, including anything in the trash, and keep one status for new work and one for finished work.</string>
     <string name="work_archive_project">Archive project</string>
     <string name="work_restore_project">Restore project</string>
     <string name="work_project_no_tasks">No tasks</string>

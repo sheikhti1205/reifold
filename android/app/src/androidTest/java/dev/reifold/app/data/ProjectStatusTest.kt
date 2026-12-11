@@ -150,13 +150,12 @@ class ProjectStatusTest {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()
         val done = statuses.single { it.category == StatusCategory.DONE }
-        projectRepository.deleteStatus(statuses.single { it.name == "Doing" }.id)
 
         assertThrows(IllegalStateException::class.java) {
             runBlocking { projectRepository.deleteStatus(done.id) }
         }
         assertEquals(
-            listOf("Backlog", "Done"),
+            listOf("Backlog", "Doing", "Done"),
             projectRepository.observeStatuses(project.id).first().map { it.name },
         )
     }

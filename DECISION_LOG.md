@@ -605,16 +605,20 @@ lands in the first column that takes work instead of into a column that no longe
 exists.
 
 The backup validator applies the same two rules, because a file is another way
-into the store: every project in a file needs a finished status, and every value
-of a choice property has to name one of the choices the property offers. A file
-written before the rule can lack that column, because the older build allowed
-deleting it, and the restore promise covers that file. Decoding therefore adds a
-finished column named Done to a project that has other columns but none of that
-category; a project with no column at all stays broken, as before. Property
-names are compared after trimming as well as ignoring case, which is how the
-repository already treats them. The light theme's failure and success tones are
-darker so they pass AA on every surface they fill, not only on the canvas, and the
-contrast test now covers the error role and the low and highest surfaces.
+into the store: every project in a file needs a column that takes work and one
+that finishes it, and every value of a choice property has to name one of the
+choices the property offers. A file written before the rules can lack either
+column, because the older build allowed deleting it, and a finished task could
+keep the id of a column that no longer exists. The restore promise covers that
+file: decoding adds the missing column, named Done or To do, and forgets a
+remembered id with nothing behind it. A project with no column at all stays
+broken, as before. Property names are compared after trimming as well as
+ignoring case, which is how the repository already treats them. The light
+theme's failure and success tones are darker so they pass AA on every surface
+they fill, not only on the canvas, and the contrast test now covers the error
+role and the low and highest surfaces. The status editor no longer offers a
+delete it knows will be refused, and a refusal from the store appears inside the
+statuses dialog instead of behind it.
 
 Deleting a status also asks for confirmation, because it changes the columns the
 whole project uses and cannot be undone.

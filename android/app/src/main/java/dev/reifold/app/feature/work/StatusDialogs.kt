@@ -34,6 +34,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.design.theme.projectMarker
 import dev.reifold.app.core.model.ProjectColour
@@ -53,6 +54,8 @@ fun StatusesDialog(
     onEdit: (ProjectStatusEntity) -> Unit,
     onMove: (ProjectStatusEntity, up: Boolean) -> Unit,
     onAdd: () -> Unit,
+    failure: String? = null,
+    onDismissFailure: () -> Unit = {},
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -71,6 +74,9 @@ fun StatusesDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = Spacing.sm),
                 )
+                failure?.let {
+                    MessageBanner(text = it, onDismiss = onDismissFailure)
+                }
                 statuses.forEachIndexed { index, status ->
                     StatusRow(
                         status = status,
@@ -161,6 +167,7 @@ fun StatusEditDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, colour: ProjectColour?, category: StatusCategory) -> Unit,
     onDelete: (() -> Unit)? = null,
+    deleteBlockedBy: Int? = null,
 ) {
     var name by rememberSaveable(status?.id) { mutableStateOf(status?.name.orEmpty()) }
     var colour by rememberSaveable(status?.id) { mutableStateOf(status?.colour) }
@@ -239,6 +246,14 @@ fun StatusEditDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+
+                deleteBlockedBy?.let {
+                    Text(
+                        text = stringResource(it),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         },
         confirmButton = {
@@ -255,7 +270,7 @@ fun StatusEditDialog(
         },
         dismissButton = {
             Row {
-                if (onDelete != null) {
+                if (onDelete != null && deleteBlockedBy == null) {
                     TextButton(
                         onClick = {
                             onDelete()

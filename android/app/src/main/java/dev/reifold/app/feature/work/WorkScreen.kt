@@ -53,6 +53,7 @@ import dev.reifold.app.core.design.components.SectionLabel
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.design.theme.projectMarker
 import dev.reifold.app.core.model.ProjectColour
+import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.model.ProjectGroup
 import dev.reifold.app.data.model.ProjectSummary
@@ -74,6 +75,16 @@ fun WorkScreen(
     var deletingFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var statusesOf by rememberSaveable { mutableStateOf<String?>(null) }
+    // Status failures belong inside the statuses dialog, which covers the screen's
+    // own banner while it is open.
+    val statusFailure = if (statusesOf != null) {
+        message?.takeIf {
+            it == WorkViewModel.Message.StatusDeleteFailed ||
+                it == WorkViewModel.Message.StatusFailed
+        }
+    } else {
+        null
+    }
     val editing = (state.projects + state.archived)
         .map { it.project }
         .firstOrNull { it.id == editingId }
@@ -84,11 +95,13 @@ fun WorkScreen(
             supporting = stringResource(R.string.work_supporting),
             modifier = modifier,
         ) {
-            message?.let {
-                MessageBanner(
-                    text = stringResource(it.textRes),
-                    onDismiss = viewModel::messageShown,
-                )
+            if (statusFailure == null) {
+                message?.let {
+                    MessageBanner(
+                        text = stringResource(it.textRes),
+                        onDismiss = viewModel::messageShown,
+                    )
+                }
             }
             Module(
                 title = stringResource(R.string.work_projects),
@@ -235,6 +248,8 @@ fun WorkScreen(
         if (project != null) {
             StatusesDialog(
                 statuses = statuses,
+                failure = statusFailure?.let { stringResource(it.textRes) },
+                onDismissFailure = viewModel::messageShown,
                 onDismiss = { statusesOf = null },
                 onEdit = { editingStatusId = it.id },
                 onMove = { status, up -> viewModel.moveStatus(status.id, up) },
@@ -244,8 +259,19 @@ fun WorkScreen(
 
         val editingStatus = statuses.firstOrNull { it.id == editingStatusId }
         if (editingStatus != null) {
+            val finishes = editingStatus.category == StatusCategory.DONE
+            val onlyOfItsKind = statuses.count {
+                (it.category == StatusCategory.DONE) == finishes
+            } == 1
             StatusEditDialog(
                 status = editingStatus,
+                deleteBlockedBy = if (!onlyOfItsKind) {
+                    null
+                } else if (finishes) {
+                    R.string.status_delete_blocked_done
+                } else {
+                    R.string.status_delete_blocked_open
+                },
                 onDismiss = { editingStatusId = null },
                 onSave = { name, colour, _ ->
                     editingStatusId = null

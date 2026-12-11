@@ -112,23 +112,43 @@ object BackupCodec {
         } else {
             data
         }
-        // A file written before the app refused to remove a project's last
-        // finished column can lack one. The work in that file is still worth
-        // restoring, so the project gains a finished column instead of the whole
-        // file being refused. A project with no status at all stays broken.
+        // An older build let a project lose its last finished column, and a
+        // finished task could keep the id of a column that no longer existed.
+        // The work in that file is still worth restoring, so the project gains
+        // the columns it needs and the task forgets an id with nothing behind
+        // it. A project with no status at all stays broken.
+        val withColumns = restored.statuses.toMutableList()
+        restored.projects.forEach { project ->
+            val own = withColumns.filter { it.projectId == project.id }
+            if (own.isEmpty()) return@forEach
+            if (own.none { it.category == StatusCategory.DONE }) {
+                withColumns += ProjectStatusEntity(
+                    id = "restored-done-${project.id}",
+                    projectId = project.id,
+                    name = "Done",
+                    category = StatusCategory.DONE,
+                    sortOrder = own.maxOf { it.sortOrder } + 1,
+                )
+            }
+            if (own.none { it.category != StatusCategory.DONE }) {
+                withColumns += ProjectStatusEntity(
+                    id = "restored-open-${project.id}",
+                    projectId = project.id,
+                    name = "To do",
+                    category = StatusCategory.NOT_STARTED,
+                    sortOrder = own.minOf { it.sortOrder } - 1,
+                )
+            }
+        }
+        val knownStatuses = withColumns.map { it.id }.toSet()
         val repaired = restored.copy(
-            statuses = restored.statuses + restored.projects.mapNotNull { project ->
-                val own = restored.statuses.filter { it.projectId == project.id }
-                if (own.isEmpty() || own.any { it.category == StatusCategory.DONE }) {
-                    null
+            statuses = withColumns,
+            tasks = restored.tasks.map { task ->
+                val remembered = task.previousStatusId
+                if (remembered != null && remembered !in knownStatuses) {
+                    task.copy(previousStatusId = null)
                 } else {
-                    ProjectStatusEntity(
-                        id = "restored-done-${project.id}",
-                        projectId = project.id,
-                        name = "Done",
-                        category = StatusCategory.DONE,
-                        sortOrder = own.maxOf { it.sortOrder } + 1,
-                    )
+                    task
                 }
             },
         )
@@ -204,10 +224,10 @@ object BackupCodec {
         // finish it. A project missing either kind draws a control that cannot
         // work.
         if (data.projects.any { project ->
-                data.statuses.none { it.projectId == project.id } ||
-                    data.statuses.none {
-                        it.projectId == project.id && it.category == StatusCategory.DONE
-                    }
+                val own = data.statuses.filter { it.projectId == project.id }
+                own.isEmpty() ||
+                    own.none { it.category == StatusCategory.DONE } ||
+                    own.none { it.category != StatusCategory.DONE }
             }
         ) {
             return BackupProblem.BrokenReferences

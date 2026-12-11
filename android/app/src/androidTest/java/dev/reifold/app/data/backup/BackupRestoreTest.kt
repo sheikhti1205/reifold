@@ -181,12 +181,12 @@ class BackupRestoreTest {
         val sourceProject = projects(source).createProject(sourceWorkspace.id, "Launch")
         projects(source).addStatus(sourceProject.id, "Waiting", StatusCategory.ACTIVE)
         val sourceStatuses = projects(source).observeStatuses(sourceProject.id).first()
-        val open = sourceStatuses.single { it.name == "To do" }
+        val waiting = sourceStatuses.single { it.name == "Waiting" }
         val done = sourceStatuses.single { it.category == StatusCategory.DONE }
-        val task = tasks(source).createTask(sourceProject.id, open.id, "From the backup")
+        val task = tasks(source).createTask(sourceProject.id, waiting.id, "From the backup")
         tasks(source).completeTask(task.id, done.id)
 
-        projects(source).deleteStatus(open.id)
+        projects(source).deleteStatus(waiting.id)
 
         val decoded = BackupCodec.decode(BackupCodec.encode(backups(source).snapshot()))
         assertTrue(decoded is BackupDecode.Valid)

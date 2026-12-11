@@ -564,11 +564,22 @@ class BackupCodecTest {
         val original = fullBackup()
         val finished = original.copy(
             tasks = original.tasks.map {
-                it.copy(completedAt = at, previousStatusId = "status")
+                it.copy(statusId = "done", completedAt = at, previousStatusId = "status")
             },
         )
 
         assertNull(BackupCodec.validate(finished))
+    }
+
+    @Test
+    fun aProjectWithOnlyFinishedStatusesIsRefused() {
+        val original = fullBackup()
+        val broken = original.copy(
+            statuses = original.statuses.filter { it.category == StatusCategory.DONE },
+            tasks = original.tasks.map { it.copy(statusId = "done") },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
     }
 
     @Test
@@ -587,6 +598,43 @@ class BackupCodecTest {
         }
         assertEquals("Done", restored.name)
         assertEquals(1, restored.sortOrder)
+        assertNull(BackupCodec.validate(data))
+    }
+
+    @Test
+    fun aFileWithOnlyFinishedStatusesGainsAFirstColumnWhenItOpens() {
+        val original = fullBackup()
+        val older = original.copy(
+            statuses = original.statuses.filter { it.category == StatusCategory.DONE },
+            tasks = original.tasks.map { it.copy(statusId = "done") },
+        )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(older))
+
+        assertTrue(decoded is BackupDecode.Valid)
+        val data = (decoded as BackupDecode.Valid).data
+        val first = data.statuses.single {
+            it.projectId == "project" && it.category == StatusCategory.NOT_STARTED
+        }
+        assertEquals("To do", first.name)
+        assertEquals(0, first.sortOrder)
+        assertNull(BackupCodec.validate(data))
+    }
+
+    @Test
+    fun aFileWhoseTaskRemembersAMissingStatusOpens() {
+        val original = fullBackup()
+        val older = original.copy(
+            tasks = original.tasks.map {
+                it.copy(statusId = "done", completedAt = at, previousStatusId = "gone")
+            },
+        )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(older))
+
+        assertTrue(decoded is BackupDecode.Valid)
+        val data = (decoded as BackupDecode.Valid).data
+        assertNull(data.tasks.single().previousStatusId)
         assertNull(BackupCodec.validate(data))
     }
 

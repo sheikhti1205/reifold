@@ -53,7 +53,7 @@ row to the adaptive launcher icon without a bitmap.
 
 Status, priority and failure use their own roles, defined once in
 `SemanticColors` and available through `LocalSemanticColors`. Light values:
-success `#23845B`, warning `#9A6114`, danger `#C34D54`, info `#3D6B8F`.
+success `#1F7A52`, warning `#9A6114`, danger `#B23F47`, info `#3D6B8F`.
 
 The accent is a choice of four muted colours. Each one owns only the primary
 roles; the canvas, surfaces and semantic roles never change.
