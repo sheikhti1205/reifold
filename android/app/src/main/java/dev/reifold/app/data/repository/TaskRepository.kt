@@ -48,6 +48,10 @@ class TaskRepository(
 
     fun observeForDay(day: LocalDate): Flow<List<TaskSummary>> = taskDao.observeForDay(day)
 
+    /** Due or planned after today, up to the last day of the window. */
+    fun observeUpcoming(day: LocalDate, until: LocalDate): Flow<List<TaskSummary>> =
+        taskDao.observeUpcoming(day, until)
+
     fun observeProjectCount(projectId: String): Flow<Int> = taskDao.observeProjectCount(projectId)
 
     suspend fun createTask(

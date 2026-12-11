@@ -256,6 +256,57 @@ class ReiFoldDataTest {
     }
 
     @Test
+    fun theComingWeekListsWorkAheadOnce() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val today = LocalDate.of(2026, 12, 1)
+        val until = today.plusDays(7)
+
+        taskRepository.createTask(
+            project.id, statuses.first().id, "Due tomorrow", dueDate = today.plusDays(1),
+        )
+        val planned = taskRepository.createTask(
+            project.id, statuses.first().id, "Planned on Thursday",
+        )
+        taskRepository.setPlannedDate(planned.id, today.plusDays(3))
+        taskRepository.createTask(
+            project.id, statuses.first().id, "Due beyond the week", dueDate = today.plusDays(8),
+        )
+        taskRepository.createTask(
+            project.id, statuses.first().id, "Late work", dueDate = today.minusDays(1),
+        )
+        taskRepository.createTask(
+            project.id, statuses.first().id, "Due today", dueDate = today,
+        )
+        val plannedToday = taskRepository.createTask(
+            project.id, statuses.first().id, "Planned today", dueDate = today.plusDays(2),
+        )
+        taskRepository.setPlannedDate(plannedToday.id, today)
+        val finished = taskRepository.createTask(
+            project.id, statuses.first().id, "Finished already", dueDate = today.plusDays(2),
+        )
+        taskRepository.completeTask(finished.id, statuses.last().id)
+
+        val upcoming = taskRepository.observeUpcoming(today, until).first()
+        assertEquals(
+            listOf("Due tomorrow", "Planned on Thursday"),
+            upcoming.map { it.task.title },
+        )
+        assertEquals(listOf("Launch", "Launch"), upcoming.map { it.projectName })
+
+        // A task planned for today is already in My Day, whichever day it is due.
+        assertTrue(
+            taskRepository.observeForDay(today).first().any { it.task.id == plannedToday.id },
+        )
+        assertTrue(upcoming.none { it.task.id == plannedToday.id })
+        assertTrue(upcoming.none { it.task.id == finished.id })
+
+        projectRepository.archiveProject(project.id)
+
+        assertTrue(taskRepository.observeUpcoming(today, until).first().isEmpty())
+    }
+
+    @Test
     fun completedTasksLeaveTodayAndKeepTheirCompletionTime() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()

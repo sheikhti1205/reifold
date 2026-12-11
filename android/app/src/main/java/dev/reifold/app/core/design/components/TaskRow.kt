@@ -43,6 +43,26 @@ fun taskMeta(context: String, dueDate: LocalDate?, dueTime: LocalTime? = null): 
     }
 
 /**
+ * The same line for work that is ahead: a deadline names itself, and a task that
+ * only has a planned day says so rather than pretending the day is a deadline.
+ */
+@Composable
+fun taskScheduleMeta(
+    context: String,
+    dueDate: LocalDate?,
+    dueTime: LocalTime? = null,
+    plannedDate: LocalDate?,
+): String = when {
+    dueDate != null -> taskMeta(context, dueDate, dueTime)
+    plannedDate != null -> stringResource(
+        R.string.task_meta_planned,
+        context,
+        formatDate(plannedDate),
+    )
+    else -> context
+}
+
+/**
  * The same line, built from the facts a view chose to show. Parts are separated
  * by a middle dot, which stays readable when the person turns several on, and an
  * empty result hides the line entirely.

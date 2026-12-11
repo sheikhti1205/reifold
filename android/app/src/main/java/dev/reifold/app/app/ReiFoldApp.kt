@@ -125,6 +125,7 @@ fun ReiFoldApp(
                     onAccentChange = onAccentChange,
                     onDensityChange = onDensityChange,
                     onNewTask = newTask,
+                    onOpenWork = { choose(TopDestination.WORK) },
                     modifier = Modifier
                         .weight(1f)
                         .windowInsetsPadding(
@@ -157,6 +158,7 @@ fun ReiFoldApp(
                     onAccentChange = onAccentChange,
                     onDensityChange = onDensityChange,
                     onNewTask = newTask,
+                    onOpenWork = { choose(TopDestination.WORK) },
                     modifier = Modifier.padding(padding),
                 )
             }
@@ -186,6 +188,7 @@ private fun ShellContent(
     onAccentChange: (AccentOption) -> Unit,
     onDensityChange: (DisplayDensity) -> Unit,
     onNewTask: () -> Unit,
+    onOpenWork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxSize()) {
@@ -197,6 +200,7 @@ private fun ShellContent(
                     TopDestination.HOME -> HomeScreen(
                         modifier = contentModifier,
                         onNewTask = onNewTask,
+                        onOpenWork = onOpenWork,
                     )
                     TopDestination.WORK -> WorkScreen(modifier = contentModifier)
                     TopDestination.MY_TASKS -> MyTasksScreen(

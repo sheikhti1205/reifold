@@ -675,6 +675,10 @@ def main():
     tap_navigation("Home")
     expect("Write the brief", "the task due today on Home")
     expect("Launch", "the task's project on Home")
+    expect("MY DAY", "the day's own module on Home")
+    expect("COMING WEEK", "the week after today on Home")
+    expect("PROJECTS", "the project summary on Home")
+    expect("0 of 1 done", "the project's progress on Home")
     screenshot("14-home-today")
 
     tap_desc("New task")
@@ -761,6 +765,7 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     expect("Nothing needs your attention", "the completed task left Home")
+    expect("1 of 1 done", "the project's progress after the task finished")
 
     tap_navigation("Work")
     leave_project()

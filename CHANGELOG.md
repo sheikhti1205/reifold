@@ -8,9 +8,9 @@ the browser prototype.
 ### Android
 
 - Five destinations with adaptive navigation: Home, Work, My Tasks, Inbox, You.
-- Screen-specific layouts: overdue and today on Home, projects and archived on
-  Work, the flat task list, the day's record in Inbox, appearance and about in
-  You.
+- Screen-specific layouts: overdue, My Day, the coming week and the projects on
+  Home, projects and archived on Work, the flat task list, the day's record in
+  Inbox, appearance and about in You.
 - Back returns to Home before it leaves the app, and each destination keeps its
   scroll position.
 - Workspace bar with the mark, the workspace name and a statement that the data
@@ -120,6 +120,11 @@ the browser prototype.
   and keeps its layout, and a view keeps its filter when its layout changes.
 - Android auto-backup is off, so the task database is not uploaded off the
   device by the platform.
+- Home states the day in four parts: what is overdue, My Day, the coming week,
+  and the projects the work belongs to with how much of each is finished. A
+  task appears in one of the first three and never twice. Each project row opens
+  the project over Home, and All projects switches to Work when more than three
+  projects exist.
 
 ### Browser prototype
 

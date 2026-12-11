@@ -56,6 +56,21 @@ interface TaskDao {
     )
     fun observeForDay(day: LocalDate): Flow<List<TaskSummary>>
 
+    /**
+     * Due or planned after today up to the last day of the window. Work that is
+     * already late stays in the overdue list and work for today stays in My Day,
+     * so one task is never listed twice on the same screen.
+     */
+    @Query(
+        "SELECT t.*, p.name AS projectName FROM tasks t " +
+            "INNER JOIN projects p ON p.id = t.projectId " +
+            "WHERE p.archivedAt IS NULL AND t.archivedAt IS NULL AND t.deletedAt IS NULL AND t.completedAt IS NULL " +
+            "AND (t.dueDate IS NULL OR t.dueDate > :day) AND (t.plannedDate IS NULL OR t.plannedDate <> :day) " +
+            "AND ((t.dueDate > :day AND t.dueDate <= :until) OR (t.plannedDate > :day AND t.plannedDate <= :until)) " +
+            "ORDER BY COALESCE(t.dueDate, t.plannedDate), t.sortKey",
+    )
+    fun observeUpcoming(day: LocalDate, until: LocalDate): Flow<List<TaskSummary>>
+
     /** Every open task, soonest deadline first, with no deadline last. */
     @Query(
         "SELECT t.*, p.name AS projectName FROM tasks t " +
