@@ -943,8 +943,8 @@ def main():
     expect("Nothing needs your attention", "the archived task left Home")
 
     tap_navigation("Work")
-    expect("ARCHIVED", "the project's archived module")
-    expect("Write the brief", "the archived task in its project")
+    expect_revealed("ARCHIVED", "the project's archived module")
+    expect_revealed("Write the brief", "the archived task in its project")
     screenshot("17-project-archived")
 
     open_task("Write the brief", "the archived task's own screen")
@@ -957,11 +957,12 @@ def main():
     screenshot("18b-task-delete")
     tap_text("Move to trash")
     time.sleep(1)
-    expect("TRASH", "the project's trash module")
-    expect("Write the brief", "the task waiting in the trash")
+    expect_revealed("TRASH", "the project's trash module")
+    expect_revealed("Write the brief", "the task waiting in the trash")
     screenshot("18c-project-trash")
     tap_text("Restore task")
     time.sleep(1)
+    scroll_to_top()
     expect("Backlog", "the restored task back in the project")
     screenshot("18-project-restored")
 
@@ -1030,11 +1031,11 @@ def main():
 
     tap_navigation("Inbox")
     expect("Write the brief", "the task in the activity list")
-    expect("Completed", "the completion in the activity list")
-    expect("Restored", "the restore in the activity list")
-    expect("Reminder set", "the reminder in the activity list")
     expect("Launch", "the project in the activity list")
-    expect("Archived", "the archive in the activity list")
+    expect_revealed("Archived", "the archive in the activity list")
+    expect_revealed("Completed", "the completion in the activity list")
+    expect_revealed("Restored", "the restore in the activity list")
+    expect_revealed("Reminder set", "the reminder in the activity list")
     screenshot("22-inbox")
 
     # The Phase 1 gate asks for a backup restored on a clean install, so the app is
