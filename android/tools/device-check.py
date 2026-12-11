@@ -339,15 +339,30 @@ def tap_rail(label):
 
 
 def reveal(text, attempts=8):
-    """Return a dump that contains the text, scrolling down if needed."""
+    """Return a dump that contains the text, scrolling down if needed.
+
+    The swipe stays in the middle of the screen rather than running its full
+    height, so it scrolls the column inside a dialog as well as a whole screen.
+    """
     tree = dump_settled()
     for _ in range(attempts):
         if find(tree, text) is not None:
             return tree
-        adb("shell", "input", "swipe", "540", "1900", "540", "500")
+        adb("shell", "input", "swipe", "540", "1500", "540", "700")
         time.sleep(0.8)
         tree = dump_settled()
     return tree
+
+
+def scroll_to_top(times=5):
+    """Return a screen that was read to its last row to its first row.
+
+    reveal() only moves down, so a row above the current position would never be
+    found after reading an action at the bottom of the task screen.
+    """
+    for _ in range(times):
+        adb("shell", "input", "swipe", "540", "700", "540", "1500")
+        time.sleep(0.5)
 
 
 def tap_text(text):
@@ -854,6 +869,7 @@ def main():
     expect("Launch", "the task's project on its screen")
     expect("Backlog", "the task's status on its screen")
     expect_revealed("Archive task", "the task's archive action")
+    scroll_to_top()
     screenshot("15-task-detail")
 
     reveal("Start date")
@@ -888,10 +904,16 @@ def main():
     screenshot("15c-reminder-set")
     # The row draws the device locale's short time, which is a 12-hour clock
     # here, while the reminder itself is kept at the minute that was entered.
+    # Some Android builds put a narrow no-break space before AM or PM, so the
+    # two non-breaking space variants are read as an ordinary space.
     half_day = "AM" if remind_hour < 12 else "PM"
     shown_hour = remind_hour % 12 or 12
     shown_time = f"{shown_hour}:{remind_minute:02d} {half_day}"
-    if find(dump_settled(), shown_time) is None:
+    rows = [
+        text_of(node).replace("\u202f", " ").replace("\u00a0", " ")
+        for node in dump_settled().iter("node")
+    ]
+    if not any(shown_time in row for row in rows):
         capture_failure("the reminder row")
         raise SystemExit("the reminder was not kept on the task")
     print(f"ok: a reminder was set for {remind_hour:02d}:{remind_minute:02d}", flush=True)
