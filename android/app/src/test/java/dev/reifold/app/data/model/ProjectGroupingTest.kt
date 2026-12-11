@@ -25,7 +25,7 @@ class ProjectGroupingTest {
         updatedAt = at,
     )
 
-    private fun project(id: String, folderId: String?, starred: Boolean = false) =
+    private fun project(id: String, folderId: String? = null, starred: Boolean = false) =
         ProjectSummary(
             project = ProjectEntity(
                 id = id,
