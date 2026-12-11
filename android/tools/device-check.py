@@ -435,13 +435,21 @@ def tap_chip(text):
 
 
 def unlabelled_controls():
-    """Controls a screen reader would reach without hearing what they do."""
+    """Controls a screen reader would reach without hearing what they do.
+
+    A Compose row or navigation item usually holds its label in a child, and a
+    screen reader reads the whole subtree, so a control is named when anything
+    inside it carries text or a description.
+    """
     missing = []
     for node in dump_settled().iter("node"):
         if node.get("clickable") != "true" or node.get("enabled") == "false":
             continue
-        label = (node.get("text") or "").strip() or (node.get("content-desc") or "").strip()
-        if not label:
+        named = any(
+            (part.get("text") or "").strip() or (part.get("content-desc") or "").strip()
+            for part in node.iter("node")
+        )
+        if not named:
             missing.append(node.get("class") or "control")
     return missing
 
