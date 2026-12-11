@@ -11,6 +11,7 @@ import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.BackupRepository
 import dev.reifold.app.data.repository.ChecklistRepository
 import dev.reifold.app.data.repository.CustomFieldRepository
+import dev.reifold.app.data.repository.FolderRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.ReminderRepository
 import dev.reifold.app.data.repository.SavedViewRepository
@@ -49,6 +50,11 @@ class AppContainer(context: Context) {
         taskDao = database.taskDao(),
         activity = activityRecorder,
         defaultStatuses = defaultStatuses(),
+    )
+
+    val folderRepository = FolderRepository(
+        folderDao = database.folderDao(),
+        transactor = RoomTransactor(database),
     )
 
     val savedViewRepository = SavedViewRepository(

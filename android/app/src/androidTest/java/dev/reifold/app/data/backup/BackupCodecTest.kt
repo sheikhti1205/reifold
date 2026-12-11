@@ -9,6 +9,7 @@ import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.core.model.WorkspaceKind
 import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
+import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -44,11 +45,20 @@ class BackupCodecTest {
             createdAt = at,
             updatedAt = at,
         )
+        val folder = FolderEntity(
+            id = "folder",
+            workspaceId = workspace.id,
+            name = "This quarter",
+            sortOrder = 0,
+            createdAt = at,
+            updatedAt = at,
+        )
         val project = ProjectEntity(
             id = "project",
             workspaceId = workspace.id,
             name = "Launch",
             description = "Ship it",
+            folderId = folder.id,
             isStarred = true,
             sortKey = 1.5,
             createdAt = at,
@@ -82,6 +92,7 @@ class BackupCodecTest {
         return BackupData(
             exportedAt = at,
             workspaces = listOf(workspace),
+            folders = listOf(folder),
             projects = listOf(project),
             statuses = listOf(status),
             tasks = listOf(task),
@@ -173,6 +184,29 @@ class BackupCodecTest {
 
         assertTrue(decoded is BackupDecode.Valid)
         assertNull((decoded as BackupDecode.Valid).data.tasks.single().deletedAt)
+    }
+
+    @Test
+    fun aFileFromBeforeFoldersStillOpens() {
+        val text = BackupCodec.encode(fullBackup())
+            .replace("\"version\":${BackupCodec.VERSION}", "\"version\":3")
+
+        val decoded = BackupCodec.decode(text)
+
+        assertTrue(decoded is BackupDecode.Valid)
+        val data = (decoded as BackupDecode.Valid).data
+        assertTrue(data.folders.isEmpty())
+        assertEquals("Launch", data.projects.single().name)
+        // The folder did not exist in that version, so the project is ungrouped
+        // instead of pointing at a folder that is not in the file.
+        assertNull(data.projects.single().folderId)
+    }
+
+    @Test
+    fun projectInAMissingFolderIsRefused() {
+        val broken = fullBackup().copy(folders = emptyList())
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
     }
 
     @Test

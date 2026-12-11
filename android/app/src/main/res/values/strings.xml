@@ -139,6 +139,22 @@
         <item quantity="one">%1$d task</item>
         <item quantity="other">%1$d tasks</item>
     </plurals>
+    <string name="work_project_folder">Folder</string>
+    <string name="work_no_folder">No folder</string>
+    <string name="work_new_folder">New folder</string>
+    <string name="work_folder_name">Folder name</string>
+    <string name="work_folder_actions">Actions for %1$s</string>
+    <string name="work_folder_rename">Rename folder</string>
+    <string name="work_folder_delete">Delete folder</string>
+    <string name="work_folder_delete_title">Delete this folder?</string>
+    <string name="work_folder_delete_body">The projects in it stay in the directory, without a folder.</string>
+    <plurals name="work_folder_project_count">
+        <item quantity="one">%1$d project</item>
+        <item quantity="other">%1$d projects</item>
+    </plurals>
+    <string name="work_folder_error">Could not save the folder. Try again.</string>
+    <string name="work_folder_exists">A folder with that name already exists.</string>
+    <string name="work_folder_error_delete">Could not delete the folder. Try again.</string>
     <string name="work_error_create">Could not create the project. Try again.</string>
     <string name="work_error_update">Could not update the project. Try again.</string>
     <string name="work_error_archive">Could not archive the project. Try again.</string>

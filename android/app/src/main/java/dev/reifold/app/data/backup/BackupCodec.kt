@@ -12,6 +12,7 @@ import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
 import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
 import dev.reifold.app.data.local.entity.CustomFieldValueEntity
+import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -40,13 +41,14 @@ import org.json.JSONObject
 object BackupCodec {
 
     const val FORMAT = "reifold.backup"
-    const val VERSION = 3
+    const val VERSION = 4
 
     fun encode(data: BackupData): String = JSONObject()
         .put("format", FORMAT)
         .put("version", VERSION)
         .put("exportedAt", data.exportedAt.toString())
         .put("workspaces", JSONArray(data.workspaces.map(::workspaceJson)))
+        .put("folders", JSONArray(data.folders.map(::folderJson)))
         .put("projects", JSONArray(data.projects.map(::projectJson)))
         .put("statuses", JSONArray(data.statuses.map(::statusJson)))
         .put("tasks", JSONArray(data.tasks.map(::taskJson)))
@@ -80,6 +82,7 @@ object BackupCodec {
             BackupData(
                 exportedAt = Instant.parse(json.getString("exportedAt")),
                 workspaces = json.objects("workspaces").map(::workspace),
+                folders = json.objects("folders").map(::folder),
                 projects = json.objects("projects").map(::project),
                 statuses = json.objects("statuses").map(::status),
                 tasks = json.objects("tasks").map(::task),
@@ -98,8 +101,18 @@ object BackupCodec {
         } catch (error: java.time.format.DateTimeParseException) {
             return BackupDecode.Invalid(BackupProblem.Corrupt)
         }
-        validate(data)?.let { return BackupDecode.Invalid(it) }
-        return BackupDecode.Valid(data)
+        // Folders start at version 4. An earlier file has no folder to point at,
+        // so any folder it happens to carry is set aside rather than half restored.
+        val restored = if (version < 4) {
+            data.copy(
+                folders = emptyList(),
+                projects = data.projects.map { it.copy(folderId = null) },
+            )
+        } else {
+            data
+        }
+        validate(restored)?.let { return BackupDecode.Invalid(it) }
+        return BackupDecode.Valid(restored)
     }
 
     /**
@@ -112,12 +125,22 @@ object BackupCodec {
         if (data.workspaces.isEmpty()) return BackupProblem.BrokenReferences
 
         val workspaceIds = data.workspaces.map { it.id }
+        val folderIds = data.folders.map { it.id }
         val projectIds = data.projects.map { it.id }
         val statusById = data.statuses.associateBy { it.id }
         val taskIds = data.tasks.map { it.id }
         val tagIds = data.tags.map { it.id }
 
-        if (workspaceIds.duplicates() || projectIds.duplicates()) {
+        if (workspaceIds.duplicates() || folderIds.duplicates()) {
+            return BackupProblem.BrokenReferences
+        }
+        if (projectIds.duplicates()) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.folders.any { it.workspaceId !in workspaceIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.projects.any { it.folderId != null && it.folderId !in folderIds }) {
             return BackupProblem.BrokenReferences
         }
         if (data.statuses.map { it.id }.duplicates() || taskIds.duplicates()) {
@@ -222,6 +245,23 @@ object BackupCodec {
         id = json.getString("id"),
         kind = json.enumValue<WorkspaceKind>("kind"),
         name = json.getString("name"),
+        createdAt = json.instant("createdAt"),
+        updatedAt = json.instant("updatedAt"),
+    )
+
+    private fun folderJson(item: FolderEntity) = JSONObject()
+        .put("id", item.id)
+        .put("workspaceId", item.workspaceId)
+        .put("name", item.name)
+        .put("sortOrder", item.sortOrder)
+        .put("createdAt", item.createdAt.toString())
+        .put("updatedAt", item.updatedAt.toString())
+
+    private fun folder(json: JSONObject) = FolderEntity(
+        id = json.getString("id"),
+        workspaceId = json.getString("workspaceId"),
+        name = json.getString("name"),
+        sortOrder = json.getInt("sortOrder"),
         createdAt = json.instant("createdAt"),
         updatedAt = json.instant("updatedAt"),
     )

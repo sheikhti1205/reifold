@@ -4,6 +4,7 @@ import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
 import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
 import dev.reifold.app.data.local.entity.CustomFieldValueEntity
+import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -18,6 +19,7 @@ import java.time.Instant
 data class BackupData(
     val exportedAt: Instant,
     val workspaces: List<WorkspaceEntity> = emptyList(),
+    val folders: List<FolderEntity> = emptyList(),
     val projects: List<ProjectEntity> = emptyList(),
     val statuses: List<ProjectStatusEntity> = emptyList(),
     val tasks: List<TaskEntity> = emptyList(),

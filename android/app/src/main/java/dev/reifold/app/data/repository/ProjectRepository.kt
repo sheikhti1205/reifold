@@ -97,6 +97,7 @@ class ProjectRepository(
         description: String?,
         colour: ProjectColour?,
         isStarred: Boolean,
+        folderId: String? = project.folderId,
     ) {
         val cleanName = validateName(name)
         val cleanDescription = description?.trim()?.takeIf { it.isNotEmpty() }
@@ -106,6 +107,7 @@ class ProjectRepository(
         val updated = project.copy(
             name = cleanName,
             description = cleanDescription,
+            folderId = folderId,
             colour = colour?.name,
             isStarred = isStarred,
             updatedAt = clock.instant(),

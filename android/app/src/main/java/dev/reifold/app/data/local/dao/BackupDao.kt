@@ -7,6 +7,7 @@ import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
 import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
 import dev.reifold.app.data.local.entity.CustomFieldValueEntity
+import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -26,6 +27,9 @@ interface BackupDao {
 
     @Query("SELECT * FROM workspaces ORDER BY id")
     suspend fun workspaces(): List<WorkspaceEntity>
+
+    @Query("SELECT * FROM folders ORDER BY workspaceId, sortOrder, id")
+    suspend fun folders(): List<FolderEntity>
 
     @Query("SELECT * FROM projects ORDER BY id")
     suspend fun projects(): List<ProjectEntity>
@@ -62,6 +66,9 @@ interface BackupDao {
 
     @Upsert
     suspend fun insertWorkspaces(items: List<WorkspaceEntity>)
+
+    @Upsert
+    suspend fun insertFolders(items: List<FolderEntity>)
 
     @Upsert
     suspend fun insertProjects(items: List<ProjectEntity>)
@@ -128,6 +135,9 @@ interface BackupDao {
 
     @Query("DELETE FROM projects")
     suspend fun clearProjects()
+
+    @Query("DELETE FROM folders")
+    suspend fun clearFolders()
 
     @Query("DELETE FROM workspaces")
     suspend fun clearWorkspaces()

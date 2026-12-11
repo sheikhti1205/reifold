@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.R
+import dev.reifold.app.core.design.components.ActionRow
+import dev.reifold.app.core.design.components.ConfirmDialog
 import dev.reifold.app.core.design.components.LoadingRow
 import dev.reifold.app.core.design.components.MessageBanner
 import dev.reifold.app.core.design.components.Module
@@ -47,10 +49,14 @@ import dev.reifold.app.core.design.components.ModuleMessage
 import dev.reifold.app.core.design.components.NameDialog
 import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
+import dev.reifold.app.core.design.components.SectionLabel
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.design.theme.projectMarker
 import dev.reifold.app.core.model.ProjectColour
+import dev.reifold.app.data.local.entity.FolderEntity
+import dev.reifold.app.data.model.ProjectGroup
 import dev.reifold.app.data.model.ProjectSummary
+import dev.reifold.app.data.repository.FolderRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.feature.project.ProjectNavigator
 
@@ -63,6 +69,9 @@ fun WorkScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
+    var creatingFolder by rememberSaveable { mutableStateOf(false) }
+    var renamingFolderId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var statusesOf by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = (state.projects + state.archived)
@@ -97,17 +106,28 @@ fun WorkScreen(
             ) {
                 when {
                     state.loading -> LoadingRow(stringResource(R.string.work_loading))
-                    state.projects.isEmpty() -> ModuleMessage(
+                    state.projects.isEmpty() && state.folders.isEmpty() -> ModuleMessage(
                         title = stringResource(R.string.work_empty_title),
                         body = stringResource(R.string.work_empty_body),
                     )
-                    else -> ProjectList(
-                        projects = state.projects,
-                        actionLabel = R.string.work_archive_project,
-                        onOpen = { project -> openProject(project.project.id, project.project.name) },
+                    else -> DirectoryGroups(
+                        groups = state.groups,
+                        showUngroupedLabel = state.folders.isNotEmpty(),
+                        onOpen = { project ->
+                            openProject(project.project.id, project.project.name)
+                        },
                         onEdit = { editingId = it.project.id },
                         onStatuses = { statusesOf = it.project.id },
-                        onAction = { viewModel.archive(it.project.id) },
+                        onArchive = { viewModel.archive(it.project.id) },
+                        onRenameFolder = { renamingFolderId = it.id },
+                        onDeleteFolder = { deletingFolderId = it.id },
+                    )
+                }
+                if (!state.loading) {
+                    RowSeparator()
+                    ActionRow(
+                        label = stringResource(R.string.work_new_folder),
+                        onClick = { creatingFolder = true },
                     )
                 }
             }
@@ -146,10 +166,55 @@ fun WorkScreen(
     if (editing != null) {
         ProjectEditDialog(
             project = editing,
+            folders = state.folders,
             onDismiss = { editingId = null },
-            onSave = { name, description, colour, starred ->
+            onSave = { name, description, colour, starred, folderId ->
                 editingId = null
-                viewModel.update(editing, name, description, colour, starred)
+                viewModel.update(editing, name, description, colour, starred, folderId)
+            },
+        )
+    }
+
+    if (creatingFolder) {
+        NameDialog(
+            title = stringResource(R.string.work_new_folder),
+            label = stringResource(R.string.work_folder_name),
+            confirmLabel = stringResource(R.string.work_create),
+            maxLength = FolderRepository.MAX_NAME_LENGTH,
+            onDismiss = { creatingFolder = false },
+            onConfirm = { name ->
+                creatingFolder = false
+                viewModel.createFolder(name)
+            },
+        )
+    }
+
+    val renamingFolder = state.folders.firstOrNull { it.id == renamingFolderId }
+    if (renamingFolder != null) {
+        NameDialog(
+            title = stringResource(R.string.work_folder_rename),
+            label = stringResource(R.string.work_folder_name),
+            confirmLabel = stringResource(R.string.action_save),
+            maxLength = FolderRepository.MAX_NAME_LENGTH,
+            initialValue = renamingFolder.name,
+            onDismiss = { renamingFolderId = null },
+            onConfirm = { name ->
+                renamingFolderId = null
+                viewModel.renameFolder(renamingFolder.id, name)
+            },
+        )
+    }
+
+    val deletingFolder = state.folders.firstOrNull { it.id == deletingFolderId }
+    if (deletingFolder != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.work_folder_delete_title),
+            body = stringResource(R.string.work_folder_delete_body),
+            confirmLabel = stringResource(R.string.work_folder_delete),
+            onDismiss = { deletingFolderId = null },
+            onConfirm = {
+                deletingFolderId = null
+                viewModel.deleteFolder(deletingFolder.id)
             },
         )
     }
@@ -208,6 +273,9 @@ private val WorkViewModel.Message.textRes: Int
         WorkViewModel.Message.RestoreFailed -> R.string.work_error_restore
         WorkViewModel.Message.StatusFailed -> R.string.status_error_update
         WorkViewModel.Message.StatusDeleteFailed -> R.string.status_error_delete
+        WorkViewModel.Message.FolderFailed -> R.string.work_folder_error
+        WorkViewModel.Message.FolderExists -> R.string.work_folder_exists
+        WorkViewModel.Message.FolderDeleteFailed -> R.string.work_folder_error_delete
     }
 
 @Composable
@@ -231,6 +299,129 @@ private fun ProjectList(
             onStatuses = onStatuses?.let { statuses -> { statuses(project) } },
             onAction = { onAction(project) },
         )
+    }
+}
+
+/**
+ * The active projects as the directory draws them: a folder heading, the projects
+ * inside it, then the next folder, and the projects that sit in no folder last.
+ */
+@Composable
+private fun DirectoryGroups(
+    groups: List<ProjectGroup>,
+    showUngroupedLabel: Boolean,
+    onOpen: (ProjectSummary) -> Unit,
+    onEdit: (ProjectSummary) -> Unit,
+    onStatuses: (ProjectSummary) -> Unit,
+    onArchive: (ProjectSummary) -> Unit,
+    onRenameFolder: (FolderEntity) -> Unit,
+    onDeleteFolder: (FolderEntity) -> Unit,
+) {
+    var first = true
+    groups.forEach { group ->
+        val folder = group.folder
+        if (folder != null) {
+            if (!first) RowSeparator()
+            FolderHeader(
+                folder = folder,
+                projectCount = group.projects.size,
+                onRename = { onRenameFolder(folder) },
+                onDelete = { onDeleteFolder(folder) },
+            )
+            first = false
+        } else if (showUngroupedLabel) {
+            if (!first) RowSeparator()
+            SectionLabel(
+                text = stringResource(R.string.work_no_folder),
+                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+            )
+            first = false
+        }
+        group.projects.forEach { project ->
+            if (!first) RowSeparator()
+            ProjectRow(
+                project = project,
+                actionLabel = R.string.work_archive_project,
+                onOpen = { onOpen(project) },
+                onEdit = { onEdit(project) },
+                onStatuses = { onStatuses(project) },
+                onAction = { onArchive(project) },
+            )
+            first = false
+        }
+    }
+}
+
+@Composable
+private fun FolderHeader(
+    folder: FolderEntity,
+    projectCount: Int,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember(folder.id) { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(start = Spacing.lg, end = Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_folder),
+            contentDescription = null,
+            modifier = Modifier.size(Spacing.xl),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(Spacing.sm))
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            Text(
+                text = folder.name,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = pluralStringResource(
+                    R.plurals.work_folder_project_count,
+                    projectCount,
+                    projectCount,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_more_vert),
+                    contentDescription = stringResource(R.string.work_folder_actions, folder.name),
+                )
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.work_folder_rename)) },
+                    onClick = {
+                        menuOpen = false
+                        onRename()
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.work_folder_delete)) },
+                    onClick = {
+                        menuOpen = false
+                        onDelete()
+                    },
+                )
+            }
+        }
     }
 }
 

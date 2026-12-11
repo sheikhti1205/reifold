@@ -12,6 +12,7 @@ import dev.reifold.app.data.local.dao.ActivityDao
 import dev.reifold.app.data.local.dao.BackupDao
 import dev.reifold.app.data.local.dao.ChecklistDao
 import dev.reifold.app.data.local.dao.CustomFieldDao
+import dev.reifold.app.data.local.dao.FolderDao
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.ReminderDao
 import dev.reifold.app.data.local.dao.SavedViewDao
@@ -22,6 +23,7 @@ import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
 import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
 import dev.reifold.app.data.local.entity.CustomFieldValueEntity
+import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -40,6 +42,7 @@ import dev.reifold.app.data.local.entity.WorkspaceEntity
     entities = [
         WorkspaceEntity::class,
         ProjectEntity::class,
+        FolderEntity::class,
         ProjectStatusEntity::class,
         TaskEntity::class,
         ChecklistItemEntity::class,
@@ -51,7 +54,7 @@ import dev.reifold.app.data.local.entity.WorkspaceEntity
         ActivityEventEntity::class,
         ReminderEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -60,6 +63,8 @@ abstract class ReiFoldDatabase : RoomDatabase() {
     abstract fun workspaceDao(): WorkspaceDao
 
     abstract fun projectDao(): ProjectDao
+
+    abstract fun folderDao(): FolderDao
 
     abstract fun taskDao(): TaskDao
 
@@ -90,9 +95,35 @@ abstract class ReiFoldDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Version 3 adds folders. A project already carries a nullable folder id,
+         * so the migration only adds the table the id will point at; every
+         * existing project stays ungrouped.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(connection: SQLiteConnection) {
+                connection.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `folders` (" +
+                        "`id` TEXT NOT NULL, " +
+                        "`workspaceId` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL COLLATE NOCASE, " +
+                        "`sortOrder` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`id`), " +
+                        "FOREIGN KEY(`workspaceId`) REFERENCES `workspaces`(`id`) " +
+                        "ON UPDATE NO ACTION ON DELETE CASCADE )",
+                )
+                connection.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS " +
+                        "`index_folders_workspaceId_name` ON `folders` (`workspaceId`, `name`)",
+                )
+            }
+        }
+
         fun build(context: Context): ReiFoldDatabase =
             Room.databaseBuilder(context, ReiFoldDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
     }
 }

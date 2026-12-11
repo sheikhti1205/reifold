@@ -32,6 +32,10 @@ the browser prototype.
   tasks, adds one with an optional due date, and completes or reopens it by
   tapping the row. Completing moves the task to the project's done status and
   reopening returns it to the status it came from.
+- Work groups its projects into folders. A folder is created from the directory
+  and renamed or deleted from its heading; a project moves into one from its edit
+  dialog. Deleting a folder leaves its projects in the directory. The folder
+  travels in the backup beside the project that points at it.
 - Home reads the stored tasks: overdue work with its project and due date, then
   work due or planned for today. A row opens the task, and the task leaves Home
   as soon as it is completed.

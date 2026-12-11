@@ -9,9 +9,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.reifold.app.ReiFoldApplication
 import dev.reifold.app.core.model.ProjectColour
 import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.model.ProjectGroup
 import dev.reifold.app.data.model.ProjectSummary
+import dev.reifold.app.data.model.groupProjects
+import dev.reifold.app.data.repository.FolderRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
 import kotlinx.coroutines.CancellationException
@@ -35,11 +39,14 @@ import kotlinx.coroutines.launch
 class WorkViewModel(
     private val workspaceRepository: WorkspaceRepository,
     private val projectRepository: ProjectRepository,
+    private val folderRepository: FolderRepository,
 ) : ViewModel() {
 
     data class UiState(
         val loading: Boolean = true,
         val projects: List<ProjectSummary> = emptyList(),
+        val folders: List<FolderEntity> = emptyList(),
+        val groups: List<ProjectGroup> = emptyList(),
         val archived: List<ProjectSummary> = emptyList(),
     )
 
@@ -51,6 +58,9 @@ class WorkViewModel(
         RestoreFailed,
         StatusFailed,
         StatusDeleteFailed,
+        FolderFailed,
+        FolderExists,
+        FolderDeleteFailed,
     }
 
     private val messages = MutableStateFlow<Message?>(null)
@@ -66,8 +76,15 @@ class WorkViewModel(
                 combine(
                     projectRepository.observeActiveSummaries(),
                     projectRepository.observeArchivedSummaries(),
-                ) { active, archived ->
-                    UiState(loading = false, projects = active, archived = archived)
+                    folderRepository.observeFolders(workspace.id),
+                ) { active, archived, folders ->
+                    UiState(
+                        loading = false,
+                        projects = active,
+                        folders = folders,
+                        groups = groupProjects(active, folders),
+                        archived = archived,
+                    )
                 }
             }
         }
@@ -96,14 +113,77 @@ class WorkViewModel(
         description: String?,
         colour: ProjectColour?,
         isStarred: Boolean,
+        folderId: String?,
     ) {
         viewModelScope.launch {
             try {
-                projectRepository.updateProject(project, name, description, colour, isStarred)
+                projectRepository.updateProject(
+                    project,
+                    name,
+                    description,
+                    colour,
+                    isStarred,
+                    folderId = folderId,
+                )
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.UpdateFailed
+            }
+        }
+    }
+
+    /**
+     * A folder takes the name the person typed, unless another folder in the same
+     * workspace already answers to it. The check is here so the answer is a clear
+     * sentence instead of a storage error.
+     */
+    fun createFolder(name: String) {
+        viewModelScope.launch {
+            val state = state.value
+            if (state.folders.any { it.name.equals(name.trim(), ignoreCase = true) }) {
+                messages.value = Message.FolderExists
+                return@launch
+            }
+            try {
+                val workspace = workspaceRepository.ensurePersonalWorkspace()
+                folderRepository.createFolder(workspace.id, name)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.FolderFailed
+            }
+        }
+    }
+
+    fun renameFolder(folderId: String, name: String) {
+        viewModelScope.launch {
+            val state = state.value
+            val clash = state.folders.any {
+                it.id != folderId && it.name.equals(name.trim(), ignoreCase = true)
+            }
+            if (clash) {
+                messages.value = Message.FolderExists
+                return@launch
+            }
+            try {
+                folderRepository.renameFolder(folderId, name)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.FolderFailed
+            }
+        }
+    }
+
+    fun deleteFolder(folderId: String) {
+        viewModelScope.launch {
+            try {
+                folderRepository.deleteFolder(folderId)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                messages.value = Message.FolderDeleteFailed
             }
         }
     }
@@ -184,6 +264,7 @@ class WorkViewModel(
                 WorkViewModel(
                     workspaceRepository = application.container.workspaceRepository,
                     projectRepository = application.container.projectRepository,
+                    folderRepository = application.container.folderRepository,
                 )
             }
         }

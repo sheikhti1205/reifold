@@ -10,6 +10,7 @@ import dev.reifold.app.data.local.ReiFoldDatabase
 import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.BackupRepository
+import dev.reifold.app.data.repository.FolderRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
@@ -90,10 +91,28 @@ class BackupRestoreTest {
     private fun backups(database: ReiFoldDatabase): BackupRepository =
         BackupRepository(database.backupDao(), RoomTransactor(database), clock)
 
+    private fun folders(database: ReiFoldDatabase): FolderRepository =
+        FolderRepository(
+            folderDao = database.folderDao(),
+            transactor = RoomTransactor(database),
+            clock = clock,
+        )
+
     @Test
     fun aBackupRestoresOnACleanDevice() = runBlocking {
         val workspace = workspace(source).ensurePersonalWorkspace()
         val project = projects(source).createProject(workspace.id, "Launch")
+        // A folder is a promise to the user that the group they made comes back
+        // with the projects inside it.
+        val folder = folders(source).createFolder(workspace.id, "This quarter")
+        projects(source).updateProject(
+            project = project,
+            name = project.name,
+            description = null,
+            colour = null,
+            isStarred = false,
+            folderId = folder.id,
+        )
         val status = projects(source).observeStatuses(project.id).first().first()
         tasks(source).createTask(
             projectId = project.id,
@@ -111,6 +130,11 @@ class BackupRestoreTest {
         assertEquals(1, clean.workspaceDao().count())
         val restoredProjects = clean.projectDao().observeActive().first()
         assertEquals(listOf("Launch"), restoredProjects.map { it.name })
+        assertEquals(folder.id, restoredProjects.single().folderId)
+        assertEquals(
+            listOf("This quarter"),
+            folders(clean).observeFolders(workspace.id).first().map { it.name },
+        )
         val restoredTasks = clean.taskDao().observeActive().first()
         assertEquals(listOf("Write the brief"), restoredTasks.map { it.title })
         assertEquals(project.id, restoredTasks.first().projectId)

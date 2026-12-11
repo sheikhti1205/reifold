@@ -568,3 +568,10 @@ The task record has carried a start date since the first schema, and the backup 
 
 The product says the Inbox holds reminders with the other changes. Setting one now writes a line, and so does removing one, from the same repository that stores the reminder and with the task title as it read at the time. A task with no reminder writes nothing when it is asked to cancel.
 
+
+## 2026-12-11: Folders group projects without holding them
+
+The earlier entry here deferred folders for session time, while the product plan names them for the first release. That left one named feature missing, so the deferral is reversed and folders land. A folder is its own record rather than a string on a project: it belongs to the workspace, a project points at one, and the directory draws a heading per folder with the projects inside and the ungrouped ones last. Two folders in one workspace cannot share a name, and they sort in the order they were made.
+
+A folder is a grouping, never a container. Deleting one releases its projects with a null folder id in the same transaction, so tidying the directory cannot lose work, and a project that points at a folder no longer in the store is drawn with the ungrouped ones instead of vanishing. The store moves to version 3 with a migration that only adds the table, because the project already carried a nullable folder id. The backup moves to version 4 and carries the folders; a version 3 file still opens with its projects ungrouped, which is what that file meant.
+

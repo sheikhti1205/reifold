@@ -2,12 +2,15 @@ package dev.reifold.app.feature.work
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -27,23 +30,27 @@ import androidx.compose.ui.unit.dp
 import dev.reifold.app.R
 import dev.reifold.app.core.design.theme.Spacing
 import dev.reifold.app.core.model.ProjectColour
+import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.repository.ProjectRepository
 
 /**
  * A project's own facts: the name every screen calls it, the description that
- * explains it, the marker in the directory and whether it sits above the rest.
- * Nothing here belongs to the tasks or to one saved view.
+ * explains it, the folder it sits in, the marker in the directory and whether it
+ * sits above the rest. Nothing here belongs to the tasks or to one saved view.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProjectEditDialog(
     project: ProjectEntity,
+    folders: List<FolderEntity>,
     onDismiss: () -> Unit,
     onSave: (
         name: String,
         description: String?,
         colour: ProjectColour?,
         isStarred: Boolean,
+        folderId: String?,
     ) -> Unit,
 ) {
     var name by rememberSaveable(project.id) { mutableStateOf(project.name) }
@@ -52,6 +59,7 @@ fun ProjectEditDialog(
     }
     var colour by rememberSaveable(project.id) { mutableStateOf(project.colour) }
     var starred by rememberSaveable(project.id) { mutableStateOf(project.isStarred) }
+    var folderId by rememberSaveable(project.id) { mutableStateOf(project.folderId) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -86,11 +94,33 @@ fun ProjectEditDialog(
                 )
 
                 Text(
-                    text = stringResource(R.string.work_project_colour),
+                    text = stringResource(R.string.work_project_folder),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                ColourChoice(
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    FilterChip(
+                        selected = folderId == null,
+                        onClick = { folderId = null },
+                        label = { Text(stringResource(R.string.work_no_folder)) },
+                    )
+                    folders.forEach { folder ->
+                        FilterChip(
+                            selected = folderId == folder.id,
+                            onClick = { folderId = folder.id },
+                            label = { Text(folder.name) },
+                        )
+                    }
+                }
+
+                Text(
+                    text = stringResource(R.string.work_project_colour),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )                ColourChoice(
                     selected = colour == null,
                     label = stringResource(R.string.task_detail_none),
                     marker = null,
@@ -154,6 +184,7 @@ fun ProjectEditDialog(
                         description.takeIf { it.isNotBlank() },
                         ProjectColour.fromStoredName(colour),
                         starred,
+                        folderId,
                     )
                 },
                 enabled = name.isNotBlank(),

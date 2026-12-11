@@ -21,6 +21,7 @@ class BackupRepository(
     suspend fun snapshot(): BackupData = BackupData(
         exportedAt = clock.instant(),
         workspaces = backupDao.workspaces(),
+        folders = backupDao.folders(),
         projects = backupDao.projects(),
         statuses = backupDao.statuses(),
         tasks = backupDao.tasks(),
@@ -49,9 +50,11 @@ class BackupRepository(
             backupDao.clearCustomFieldDefinitions()
             backupDao.clearStatuses()
             backupDao.clearProjects()
+            backupDao.clearFolders()
             backupDao.clearWorkspaces()
 
             backupDao.insertWorkspaces(data.workspaces)
+            backupDao.insertFolders(data.folders)
             backupDao.insertProjects(data.projects)
             backupDao.insertStatuses(data.statuses)
             backupDao.insertTasks(data.tasks)

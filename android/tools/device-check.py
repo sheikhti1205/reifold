@@ -400,6 +400,25 @@ def checked(text):
     return False
 
 
+def tap_chip(text):
+    """Tap a chip by its label, so a heading with the same words is not hit."""
+    tree = dump_settled()
+    parents = {child: parent for parent in tree.iter() for child in parent}
+    for node in tree.iter("node"):
+        if text_of(node) != text:
+            continue
+        target = node
+        while target is not None:
+            if target.get("checkable") == "true":
+                point = centre(target)
+                if point is not None:
+                    adb("shell", "input", "tap", str(point[0]), str(point[1]))
+                    time.sleep(0.8)
+                    return True
+            target = parents.get(target)
+    return False
+
+
 def unlabelled_controls():
     """Controls a screen reader would reach without hearing what they do."""
     missing = []
@@ -681,6 +700,21 @@ def main():
     expect("No tasks", "the project's task count")
     screenshot("08-work-new-project")
 
+    enter_name("New folder", "Create", "This quarter")
+    expect("This quarter", "the new folder")
+    expect("0 projects", "the empty folder's count")
+    screenshot("08b-work-folder")
+
+    project_actions("Launch")
+    tap_text("Edit project")
+    expect("Folder", "the project's folder field")
+    if not tap_chip("This quarter"):
+        capture_failure("the folder chip")
+        raise SystemExit("the project dialog has no folder chip")
+    tap_text("Save")
+    expect("1 project", "the project inside its folder")
+    screenshot("08c-work-folder-grouped")
+
     open_project("Launch", "the project's screen")
     expect("No tasks yet", "the project's empty task list")
     add_task("Write the brief", due_today=True)
@@ -929,6 +963,20 @@ def main():
         raise SystemExit("the project did not report how far it has got")
     print("ok: the project reports its progress", flush=True)
     screenshot("20-work-task-count")
+
+    # A folder is a grouping, not a container: taking it away leaves the project
+    # where it was.
+    tap_desc("Actions for This quarter")
+    tap_text("Delete folder")
+    expect("Delete this folder?", "the folder's confirmation")
+    tap_text("Delete folder")
+    time.sleep(1)
+    expect("Launch", "the project after its folder was deleted")
+    if find(dump_settled(), "This quarter") is not None:
+        capture_failure("the deleted folder")
+        raise SystemExit("the deleted folder is still in the directory")
+    print("ok: deleting a folder left its project in the directory", flush=True)
+    screenshot("20b-work-folder-deleted")
 
     project_actions("Launch")
     tap_text("Archive project")
