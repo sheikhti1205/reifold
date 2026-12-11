@@ -120,7 +120,8 @@ fun ProjectEditDialog(
                     text = stringResource(R.string.work_project_colour),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )                ColourChoice(
+                )
+                ColourChoice(
                     selected = colour == null,
                     label = stringResource(R.string.task_detail_none),
                     marker = null,
