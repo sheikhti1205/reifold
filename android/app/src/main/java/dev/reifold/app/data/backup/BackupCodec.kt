@@ -112,8 +112,28 @@ object BackupCodec {
         } else {
             data
         }
-        validate(restored)?.let { return BackupDecode.Invalid(it) }
-        return BackupDecode.Valid(restored)
+        // A file written before the app refused to remove a project's last
+        // finished column can lack one. The work in that file is still worth
+        // restoring, so the project gains a finished column instead of the whole
+        // file being refused. A project with no status at all stays broken.
+        val repaired = restored.copy(
+            statuses = restored.statuses + restored.projects.mapNotNull { project ->
+                val own = restored.statuses.filter { it.projectId == project.id }
+                if (own.isEmpty() || own.any { it.category == StatusCategory.DONE }) {
+                    null
+                } else {
+                    ProjectStatusEntity(
+                        id = "restored-done-${project.id}",
+                        projectId = project.id,
+                        name = "Done",
+                        category = StatusCategory.DONE,
+                        sortOrder = own.maxOf { it.sortOrder } + 1,
+                    )
+                }
+            },
+        )
+        validate(repaired)?.let { return BackupDecode.Invalid(it) }
+        return BackupDecode.Valid(repaired)
     }
 
     /**

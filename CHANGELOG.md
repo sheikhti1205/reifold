@@ -153,7 +153,9 @@ the browser prototype.
 - A project can no longer be left without a column that can finish work, in the
   store or in a backup file. A finished task that remembered a deleted column is
   forgotten by it, so reopening lands in a column the project still has, and the
-  file that task exports can be restored again.
+  file that task exports can be restored again. A file from a build that allowed
+  deleting the last finished column opens with a finished column added, so the
+  work in it is not refused.
 - A backup file is refused when a choice property carries a value outside its
   offered choices, or when two properties in one scope differ only by spacing
   and case.

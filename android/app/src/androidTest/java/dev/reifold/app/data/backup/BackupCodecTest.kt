@@ -571,6 +571,25 @@ class BackupCodecTest {
         assertNull(BackupCodec.validate(finished))
     }
 
+    @Test
+    fun aFileWithoutAFinishedStatusGainsOneWhenItOpens() {
+        val original = fullBackup()
+        val older = original.copy(
+            statuses = original.statuses.filter { it.category != StatusCategory.DONE },
+        )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(older))
+
+        assertTrue(decoded is BackupDecode.Valid)
+        val data = (decoded as BackupDecode.Valid).data
+        val restored = data.statuses.single {
+            it.projectId == "project" && it.category == StatusCategory.DONE
+        }
+        assertEquals("Done", restored.name)
+        assertEquals(1, restored.sortOrder)
+        assertNull(BackupCodec.validate(data))
+    }
+
     private fun definition(
         type: CustomFieldType,
         name: String,
