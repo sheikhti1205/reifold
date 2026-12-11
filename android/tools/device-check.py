@@ -896,8 +896,8 @@ def main():
     time.sleep(1.5)
 
     tap_navigation("You")
-    reveal("About")
-    expect("About", "the You screen's about section")
+    reveal("ABOUT")
+    expect("ABOUT", "the You screen's about section")
     screenshot("26-you-about")
 
     tap_navigation("Home")
