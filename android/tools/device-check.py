@@ -783,7 +783,13 @@ def main():
     time.sleep(0.8)
     expect("Write the brief", "the search found the task")
     screenshot("13b-my-tasks-search")
+    # Back hides the keyboard but keeps the words, so the search is still on.
+    # Clear it the way a person would before reading a filter's empty state.
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+    tap_desc("Clear search")
+    expect("Write the brief", "clearing the search brought the task back")
+    expect("Filter", "the filter control after the search")
     time.sleep(0.5)
 
     tap_text("Filter")
