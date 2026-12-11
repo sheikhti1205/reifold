@@ -178,10 +178,10 @@ class ProjectRepository(
             throw IllegalStateException("Move the tasks in this status before deleting it")
         }
         val siblings = projectDao.statuses(status.projectId)
-        require(siblings.size > 1) {
+        check(siblings.size > 1) {
             "A project keeps at least one status"
         }
-        require(
+        check(
             siblings.any { it.id != statusId && it.category != StatusCategory.DONE },
         ) {
             "A project keeps a status for new work"
