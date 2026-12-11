@@ -24,7 +24,8 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,11 +87,15 @@ fun ViewOptionsSheet(
     onDismiss: () -> Unit,
     grouping: Boolean = true,
 ) {
-    var sort by remember(initialSort) { mutableStateOf(initialSort) }
-    var group by remember(initialGroup) { mutableStateOf(initialGroup) }
-    var visible by remember(initialVisible) { mutableStateOf(initialVisible) }
-    var naming by remember { mutableStateOf<Naming?>(null) }
-    var confirmingDelete by remember { mutableStateOf(false) }
+    var sort by rememberSaveable(initialSort, stateSaver = TaskSortSaver) {
+        mutableStateOf(initialSort)
+    }
+    var group by rememberSaveable(initialGroup) { mutableStateOf(initialGroup) }
+    var visible by rememberSaveable(initialVisible, stateSaver = VisiblePropertiesSaver) {
+        mutableStateOf(initialVisible)
+    }
+    var naming by rememberSaveable { mutableStateOf<Naming?>(null) }
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     val currentName = views.firstOrNull { it.id == viewId }?.name.orEmpty()
 
     ModalBottomSheet(
@@ -287,6 +292,29 @@ data class ViewOption(val id: String, val name: String)
 private enum class Naming { New, Rename }
 
 private const val VIEW_NAME_LIMIT = 40
+
+/*
+ * The sheet writes its draft into the saved state, so a person who was halfway
+ * through choosing a sort or typing a view name comes back to what they were
+ * doing instead of an empty sheet.
+ */
+private val TaskSortSaver = Saver<TaskSort, List<String>>(
+    save = { listOf(it.key.name, it.direction.name) },
+    restore = { saved ->
+        TaskSort(
+            key = SortKey.entries.firstOrNull { it.name == saved.getOrNull(0) } ?: SortKey.MANUAL,
+            direction = SortDirection.entries.firstOrNull { it.name == saved.getOrNull(1) }
+                ?: SortDirection.ASCENDING,
+        )
+    },
+)
+
+private val VisiblePropertiesSaver = Saver<Set<TaskProperty>, List<String>>(
+    save = { properties -> properties.map { it.name } },
+    restore = { names ->
+        names.mapNotNull { name -> TaskProperty.entries.firstOrNull { it.name == name } }.toSet()
+    },
+)
 
 @Composable
 private fun sortKeyLabel(key: SortKey): String = stringResource(

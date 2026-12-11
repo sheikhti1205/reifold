@@ -898,6 +898,35 @@ def main():
     tap_text("List")
     expect("Backlog", "the list layout")
 
+    # Android can take the process away while a person is typing. The sheet they
+    # were in and the words they had entered have to come back together.
+    tap_desc("View options")
+    expect("View options", "the view options sheet before a process death")
+    tap_text("New view")
+    expect("Name the new view", "the new view dialog")
+    tree = dump_settled()
+    fields = [node for node in tree.iter("node") if node.get("class") == "android.widget.EditText"]
+    point = centre(fields[0]) if fields else None
+    if point is None:
+        capture_failure("the new view dialog")
+        raise SystemExit("the new view dialog has no text field")
+    adb("shell", "input", "tap", str(point[0]), str(point[1]))
+    time.sleep(0.5)
+    adb("shell", "input", "text", "Draft%sview")
+    time.sleep(0.5)
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+    time.sleep(1)
+    adb("shell", "am", "kill", PACKAGE)
+    time.sleep(1)
+    launch()
+    expect("Draft view", "the typed view name after the process died", attempts=5)
+    screenshot("12e-restored-view-dialog")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(0.5)
+    print("ok: a typed view name came back after the process died", flush=True)
+
     tap_navigation("My Tasks")
     expect("Write the brief", "the task in My Tasks")
     expect("Launch", "the task's project in My Tasks")

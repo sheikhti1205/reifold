@@ -5,16 +5,23 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.reifold.app.core.design.components.NameDialog
 import dev.reifold.app.core.design.components.QuickCaptureDialog
 import dev.reifold.app.core.design.components.TextDialog
+import dev.reifold.app.core.design.components.ViewOption
+import dev.reifold.app.core.design.components.ViewOptionsSheet
 import dev.reifold.app.core.design.theme.ReiFoldTheme
 import dev.reifold.app.core.design.theme.ThemeMode
+import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
+import dev.reifold.app.data.view.GroupBy
+import dev.reifold.app.data.view.TaskSort
+import dev.reifold.app.data.view.ViewConfig
 import dev.reifold.app.feature.capture.QuickCaptureViewModel
 import dev.reifold.app.feature.work.ProjectEditDialog
 import java.time.Instant
@@ -147,5 +154,35 @@ class EditRestorationTest {
 
         compose.onNodeWithText("Launch day").assertExists()
         compose.onNodeWithText("Ship on Friday").assertExists()
+    }
+
+    @Test
+    fun aTypedViewNameSurvivesRestoration() {
+        val tester = StateRestorationTester(compose)
+        tester.setContent {
+            Theme {
+                ViewOptionsSheet(
+                    layout = LayoutType.LIST,
+                    initialSort = TaskSort.DEFAULT,
+                    initialGroup = GroupBy.NONE,
+                    initialVisible = ViewConfig.DEFAULT_VISIBLE,
+                    viewId = "view",
+                    views = listOf(ViewOption(id = "view", name = "My view")),
+                    onSelectView = {},
+                    onCreateView = {},
+                    onRenameView = {},
+                    onResetView = {},
+                    onDeleteView = {},
+                    onApply = { _, _, _ -> },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Rename").performClick()
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("Errands")
+        tester.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("Errands").assertExists()
     }
 }
