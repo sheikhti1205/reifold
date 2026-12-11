@@ -568,10 +568,15 @@ def launch():
 
 
 def reminder_clock():
-    """The device's clock a minute and a half ahead, as hour and minute."""
+    """The device's clock a couple of minutes ahead, on a five-minute step.
+
+    The clock dial names every five-minute step, so a time on one of those steps
+    can be chosen by name instead of by position.
+    """
     raw = adb("shell", "date", "+%H:%M").strip()
     hour, minute = raw.split(":")
-    total = (int(hour) * 60 + int(minute) + 2) % (24 * 60)
+    total = (int(hour) * 60 + int(minute) + 2 + 4) // 5 * 5
+    total %= 24 * 60
     return total // 60, total % 60
 
 
@@ -587,33 +592,20 @@ def wait_for_notification(timeout=300):
 
 
 def set_reminder_time(hour, minute):
-    """Enter the reminder's time through the picker's text mode."""
-    toggle = None
-    for node in dump_settled().iter("node"):
-        if "text input" in (node.get("content-desc") or "").lower():
-            toggle = node
-            break
-    if toggle is None:
-        capture_failure("the time picker's text mode")
-        raise SystemExit("the time picker has no text mode")
-    tap_node(toggle)
-    time.sleep(0.5)
-    tree = dump_settled()
-    fields = [node for node in tree.iter("node") if node.get("class") == "android.widget.EditText"]
-    if len(fields) < 2:
-        capture_failure("the reminder time fields")
-        raise SystemExit("the time picker has no hour and minute fields")
-    for field, value in ((fields[0], hour), (fields[1], minute)):
-        tap_node(field)
-        time.sleep(0.3)
-        adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
-        for _ in range(3):
-            adb("shell", "input", "keyevent", "KEYCODE_DEL")
-        adb("shell", "input", "text", f"{value:02d}")
-        time.sleep(0.3)
-    if keyboard_shown():
-        adb("shell", "input", "keyevent", "KEYCODE_BACK")
-        time.sleep(0.5)
+    """Choose the time on the clock dial.
+
+    The dialog opens on the hour ring, where each hour is a named control.
+    Choosing an hour moves the dial to the minute ring, where every five-minute
+    step is named too, so no position has to be guessed.
+    """
+    for description in (f"{hour} hours", f"{minute} minutes"):
+        tree = dump_settled()
+        node = find_desc(tree, description)
+        if node is None or centre(node) is None:
+            capture_failure(f"the {description} on the dial")
+            raise SystemExit(f"the time picker has no {description!r} control")
+        tap_node(node)
+        time.sleep(0.6)
     tap_text("Set")
 
 
