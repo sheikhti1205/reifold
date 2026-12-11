@@ -30,7 +30,7 @@ OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 
 
 DESTINATIONS = [
     ("Work", "No projects yet"),
-    ("My Tasks", "ALL TASKS"),
+    ("My Tasks", "Every task you have, across all projects."),
     ("Inbox", "What changed, newest first."),
     ("You", "APPEARANCE"),
 ]
@@ -434,23 +434,26 @@ def tap_chip(text):
     return False
 
 
-def unlabelled_controls():
-    """Controls a screen reader would reach without hearing what they do.
+def visible_controls():
+    """The controls the screen fully shows, in the order it reads them.
 
     A Compose row or navigation item usually holds its label in a child, and a
     screen reader reads the whole subtree, so a control is named when anything
     inside it carries text or a description. A row cut off by the edge of a
     scroll view drops its clipped children from the dump, so only a control that
-    fits inside the screen is judged.
+    fits inside the screen is judged. A control nested inside another is left
+    out, because a screen reader reaches the outer one first.
     """
     tree = dump_settled()
     parents = {child: parent for parent in tree.iter() for child in parent}
-    missing = []
+    controls = []
     for node in tree.iter("node"):
         if node.get("clickable") != "true" or node.get("enabled") == "false":
             continue
         bounds = node_bounds(node)
         if bounds is None or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
+            continue
+        if any(part.get("clickable") == "true" for part in node.findall(".//node")):
             continue
         ancestor = parents.get(node)
         while ancestor is not None and ancestor.tag == "node":
@@ -464,13 +467,47 @@ def unlabelled_controls():
             ancestor = parents.get(ancestor)
         if bounds is None:
             continue
-        named = any(
-            (part.get("text") or "").strip() or (part.get("content-desc") or "").strip()
-            for part in node.iter("node")
+        label = " ".join(
+            part
+            for part in (
+                (node.get("text") or "").strip(),
+                (node.get("content-desc") or "").strip(),
+            )
+            if part
+        ) or next(
+            (
+                (part.get("text") or "").strip()
+                for part in node.findall(".//node")
+                if (part.get("text") or "").strip()
+            ),
+            "",
         )
-        if not named:
-            missing.append(node.get("class") or "control")
-    return missing
+        controls.append((node, label, bounds))
+    return controls
+
+
+def unlabelled_controls():
+    """Controls a screen reader would reach without hearing what they do."""
+    return [node.get("class") or "control" for node, label, _ in visible_controls() if not label]
+
+
+def focus_order_problems():
+    """Pairs the reading order puts out of step with the screen.
+
+    uiautomator walks the accessibility tree, which is the order a screen reader
+    hears. A control lower on the screen is not read before one above it, and
+    within one band of rows a control further right is not read before one to
+    its left.
+    """
+    problems = []
+    controls = visible_controls()
+    for (_, first, a), (_, second, b) in zip(controls, controls[1:]):
+        same_band = a[1] < b[3] and b[1] < a[3]
+        if same_band and b[0] < a[0] - 4:
+            problems.append((first, second))
+        elif not same_band and b[1] < a[1] - 4:
+            problems.append((first, second))
+    return problems
 
 
 def screenshot(name):
@@ -696,6 +733,27 @@ def main():
     print("ok: theme, accent and density survived a restart")
     screenshot("07-relaunch-dark-moss")
 
+    # A rotated window keeps the person on the destination they were reading and
+    # moves the destinations into the rail, because a landscape phone is wide
+    # enough for one.
+    tap_navigation("Work")
+    expect("No projects yet", "Work before rotating")
+    adb("shell", "settings", "put", "system", "accelerometer_rotation", "0")
+    adb("shell", "settings", "put", "system", "user_rotation", "1")
+    time.sleep(3)
+    tree = dump_settled()
+    if not rail_labels(tree):
+        capture_failure("the landscape window")
+        raise SystemExit("the landscape window did not show the navigation rail")
+    expect("No projects yet", "Work after rotating")
+    screenshot("07g-work-landscape")
+    adb("shell", "settings", "put", "system", "user_rotation", "0")
+    time.sleep(3)
+    expect("No projects yet", "Work after rotating back")
+    adb("shell", "settings", "put", "system", "accelerometer_rotation", "1")
+    time.sleep(0.5)
+    print("ok: a rotated window keeps the destination and its content", flush=True)
+
     adb("shell", "settings", "put", "system", "font_scale", "2.0")
     time.sleep(1)
     adb("shell", "am", "force-stop", PACKAGE)
@@ -791,8 +849,23 @@ def main():
     tap_desc("Move Write the brief")
     expect("Move task", "the move sheet")
     screenshot("12d-move-sheet")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(0.5)
+    # The move writes the task's status and its place in the column, so the list
+    # is read afterwards to prove the change reached every view, then the task is
+    # put back where the rest of the walkthrough expects it.
+    tap_text("In progress")
+    time.sleep(1)
+    tap_text("List")
+    expect("In progress", "the task's status after the board move")
+    tap_text("Board")
+    time.sleep(1)
+    tap_desc("Move Write the brief")
+    expect("Move task", "the move sheet after the move")
+    tap_text("Backlog")
+    time.sleep(1)
+    tap_text("List")
+    expect("Backlog", "the task moved back")
+    tap_text("Board")
+    time.sleep(1)
 
     tap_desc("Add a task to Backlog")
     expect("Title", "the board column's capture dialog")
@@ -1175,7 +1248,14 @@ def main():
         if missing:
             capture_failure(f"unlabelled controls on {label}")
             raise SystemExit(f"{label} has controls with no name: {sorted(set(missing))}")
-    print("ok: every destination names its controls", flush=True)
+        out_of_order = focus_order_problems()
+        if out_of_order:
+            capture_failure(f"focus order on {label}")
+            first, second = out_of_order[0]
+            raise SystemExit(
+                f"{label} reads {second!r} before {first!r}, out of order on the screen"
+            )
+    print("ok: every destination names its controls and reads them in order", flush=True)
 
     # The narrowest phone the product supports is 360 dp wide. Each destination is
     # opened at that width and archived, so a control that sits off the right edge

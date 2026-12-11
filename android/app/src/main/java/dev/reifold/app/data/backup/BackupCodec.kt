@@ -24,6 +24,7 @@ import dev.reifold.app.data.local.entity.WorkspaceEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -140,7 +141,20 @@ object BackupCodec {
         if (data.folders.any { it.workspaceId !in workspaceIds }) {
             return BackupProblem.BrokenReferences
         }
+        // The folder table keeps one name per workspace, ignoring case, so a file
+        // that repeats one would fail halfway through the restore.
+        val folderNames = data.folders.map { it.workspaceId to it.name.lowercase(Locale.ROOT) }
+        if (folderNames.size != folderNames.toSet().size) {
+            return BackupProblem.BrokenReferences
+        }
         if (data.projects.any { it.folderId != null && it.folderId !in folderIds }) {
+            return BackupProblem.BrokenReferences
+        }
+        val folderWorkspace = data.folders.associate { it.id to it.workspaceId }
+        if (data.projects.any { project ->
+                project.folderId?.let { folderWorkspace[it] != project.workspaceId } == true
+            }
+        ) {
             return BackupProblem.BrokenReferences
         }
         if (data.statuses.map { it.id }.duplicates() || taskIds.duplicates()) {
@@ -181,6 +195,13 @@ object BackupCodec {
                     (it.projectId != null && it.projectId !in projectIds)
             }
         ) {
+            return BackupProblem.BrokenReferences
+        }
+        // A list opens with one view; two defaults in the same place would make
+        // which one the screen opens unknowable.
+        val defaults = data.savedViews.filter { it.isDefault }
+            .map { it.workspaceId to it.projectId }
+        if (defaults.size != defaults.toSet().size) {
             return BackupProblem.BrokenReferences
         }
         if (data.activity.any { it.workspaceId !in workspaceIds }) {

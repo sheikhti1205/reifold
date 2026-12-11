@@ -210,6 +210,43 @@ class BackupCodecTest {
     }
 
     @Test
+    fun twoFoldersWithOneNameAreRefused() {
+        val original = fullBackup()
+        val second = original.folders.first().copy(id = "folder-2", name = "this quarter")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(folders = original.folders + second)),
+        )
+    }
+
+    @Test
+    fun projectInAnotherWorkspacesFolderIsRefused() {
+        val original = fullBackup()
+        val otherWorkspace = original.workspaces.first().copy(id = "other", name = "Other")
+        val otherFolder = original.folders.first().copy(id = "folder-b", workspaceId = "other")
+        val broken = original.copy(
+            workspaces = original.workspaces + otherWorkspace,
+            folders = original.folders + otherFolder,
+            projects = original.projects.map { it.copy(folderId = "folder-b") },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun twoDefaultViewsForOneListAreRefused() {
+        val original = fullBackup()
+        val first = original.savedViews.first().copy(isDefault = true)
+        val second = first.copy(id = "view-2", name = "Board")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(savedViews = listOf(first, second))),
+        )
+    }
+
+    @Test
     fun fileThatIsNotABackupIsRefused() {
         assertEquals(
             BackupDecode.Invalid(BackupProblem.NotABackup),
