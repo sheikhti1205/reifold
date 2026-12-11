@@ -19,6 +19,13 @@ interface SavedViewDao {
     @Query("SELECT * FROM saved_views WHERE workspaceId = :workspaceId ORDER BY sortOrder, name")
     fun observeForWorkspace(workspaceId: String): Flow<List<SavedViewEntity>>
 
+    /** The workspace's own views, the ones that belong to no project. */
+    @Query(
+        "SELECT * FROM saved_views WHERE workspaceId = :workspaceId AND projectId IS NULL " +
+            "ORDER BY isDefault DESC, sortOrder, name",
+    )
+    fun observeWorkspaceViews(workspaceId: String): Flow<List<SavedViewEntity>>
+
     @Query("SELECT * FROM saved_views WHERE id = :id")
     suspend fun find(id: String): SavedViewEntity?
 
@@ -34,6 +41,19 @@ interface SavedViewDao {
     )
     suspend fun listForProject(projectId: String): List<SavedViewEntity>
 
+    /** The view the workspace opens with, which belongs to no project. */
+    @Query(
+        "SELECT * FROM saved_views WHERE workspaceId = :workspaceId AND projectId IS NULL " +
+            "ORDER BY isDefault DESC, sortOrder, name LIMIT 1",
+    )
+    suspend fun findForWorkspace(workspaceId: String): SavedViewEntity?
+
+    @Query(
+        "SELECT * FROM saved_views WHERE workspaceId = :workspaceId AND projectId IS NULL " +
+            "ORDER BY isDefault DESC, sortOrder, name",
+    )
+    suspend fun listForWorkspace(workspaceId: String): List<SavedViewEntity>
+
     @Upsert
     suspend fun upsert(view: SavedViewEntity)
 
@@ -45,4 +65,10 @@ interface SavedViewDao {
             "WHERE (:projectId IS NULL AND projectId IS NULL) OR projectId = :projectId",
     )
     suspend fun clearDefaultForProject(projectId: String?)
+
+    @Query(
+        "UPDATE saved_views SET isDefault = 0 " +
+            "WHERE workspaceId = :workspaceId AND projectId IS NULL",
+    )
+    suspend fun clearDefaultForWorkspace(workspaceId: String)
 }

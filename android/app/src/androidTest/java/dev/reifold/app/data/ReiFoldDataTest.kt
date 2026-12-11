@@ -609,6 +609,46 @@ class ReiFoldDataTest {
     }
 
     @Test
+    fun theWorkspaceKeepsItsOwnViewsBesideProjectViews() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val projectView = savedViewRepository.ensureView(project.id)
+
+        val first = savedViewRepository.ensureWorkspaceView(workspaceId)
+        val again = savedViewRepository.ensureWorkspaceView(workspaceId)
+
+        assertEquals(first.id, again.id)
+        assertNull(again.projectId)
+        assertEquals(
+            listOf(first.id),
+            savedViewRepository.observeWorkspaceViews(workspaceId).first().map { it.id },
+        )
+        assertEquals(projectView.id, savedViewRepository.ensureView(project.id).id)
+
+        savedViewRepository.setFilter(
+            first.id,
+            TaskFilter(priorities = setOf(Priority.HIGH), due = DueFilter.OVERDUE),
+        )
+        val variation = savedViewRepository.createWorkspaceView(workspaceId, "  Late work  ")
+        assertEquals("Late work", variation.name)
+        assertEquals(variation.id, savedViewRepository.ensureWorkspaceView(workspaceId).id)
+        assertEquals(
+            TaskFilter(priorities = setOf(Priority.HIGH), due = DueFilter.OVERDUE),
+            ViewConfigCodec.decode(variation.configJson).filter,
+        )
+
+        savedViewRepository.selectWorkspaceView(workspaceId, first.id)
+        assertEquals(first.id, savedViewRepository.ensureWorkspaceView(workspaceId).id)
+
+        assertTrue(runCatching { savedViewRepository.deleteView(first.id) }.isSuccess)
+        assertEquals(
+            listOf(variation.id),
+            savedViewRepository.observeWorkspaceViews(workspaceId).first().map { it.id },
+        )
+        assertEquals(variation.id, savedViewRepository.ensureWorkspaceView(workspaceId).id)
+        assertEquals(projectView.id, savedViewRepository.ensureView(project.id).id)
+    }
+
+    @Test
     fun theInboxKeepsTheSubjectOfEachChange() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()

@@ -120,6 +120,13 @@ the browser prototype.
   and keeps its layout, and a view keeps its filter when its layout changes.
 - Android auto-backup is off, so the task database is not uploaded off the
   device by the platform.
+- My Tasks carries the same two controls a project does: a filter over
+  priority and deadline, since a status belongs to one project and the same name
+  can mean a different column in another, and saved views over the flat list.
+  The view records the filter, the order and the row details, so the list opens
+  the way it was left and a second view asks the same tasks a different question.
+- The emulator check filters the flat list to nothing, clears the filter, saves a
+  new view under a name it types, and reads that name back as the list's view.
 - Home states the day in four parts: what is overdue, My Day, the coming week,
   and the projects the work belongs to with how much of each is finished. A
   task appears in one of the first three and never twice. Each project row opens

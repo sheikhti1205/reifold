@@ -672,6 +672,34 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(0.5)
 
+    tap_text("Filter")
+    expect("PRIORITY", "the filter sheet")
+    tap_text("No due date")
+    tap_text("Apply")
+    expect("No tasks match this filter", "the filter emptied the list")
+    screenshot("13c-my-tasks-filtered")
+    tap_text("Clear filter")
+    expect("Write the brief", "the cleared filter brought the task back")
+
+    tap_desc("View options")
+    expect("SAVED VIEWS", "the view options sheet")
+    tap_text("New view")
+    expect("Name the new view", "the new view dialog")
+    tree = dump_settled()
+    fields = [node for node in tree.iter("node") if node.get("class") == "android.widget.EditText"]
+    if not fields:
+        raise SystemExit("the view dialog has no name field")
+    tap_node(fields[0])
+    time.sleep(0.5)
+    adb("shell", "input", "text", "Sprint")
+    time.sleep(0.5)
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.5)
+    tap_text("Save")
+    expect("Sprint", "the new view became the list's view")
+    screenshot("13d-my-tasks-view")
+
     tap_navigation("Home")
     expect("Write the brief", "the task due today on Home")
     expect("Launch", "the task's project on Home")

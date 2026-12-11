@@ -40,6 +40,10 @@ class SavedViewRepository(
     fun observeViews(projectId: String): Flow<List<SavedViewEntity>> =
         savedViewDao.observeForProject(projectId)
 
+    /** The workspace's own views, which describe the list across every project. */
+    fun observeWorkspaceViews(workspaceId: String): Flow<List<SavedViewEntity>> =
+        savedViewDao.observeWorkspaceViews(workspaceId)
+
     suspend fun ensureView(projectId: String): SavedViewEntity = lock.withLock {
         transactor.inTransaction {
             savedViewDao.findForProject(projectId)?.let { return@inTransaction it }
@@ -51,6 +55,33 @@ class SavedViewRepository(
                 id = UUID.randomUUID().toString(),
                 workspaceId = project.workspaceId,
                 projectId = projectId,
+                name = defaultViewName,
+                layoutType = LayoutType.LIST,
+                configJson = ViewConfigCodec.encode(ViewConfig(LayoutType.LIST)),
+                isDefault = true,
+                sortOrder = 0,
+                createdAt = now,
+                updatedAt = now,
+            )
+            savedViewDao.upsert(view)
+            view
+        }
+    }
+
+    /**
+     * The workspace keeps its own view for the flat list across projects. It is
+     * created on first use for the same reason a project's is: a screen needs a
+     * layout to draw instead of inventing one.
+     */
+    suspend fun ensureWorkspaceView(workspaceId: String): SavedViewEntity = lock.withLock {
+        transactor.inTransaction {
+            savedViewDao.findForWorkspace(workspaceId)?.let { return@inTransaction it }
+
+            val now = clock.instant()
+            val view = SavedViewEntity(
+                id = UUID.randomUUID().toString(),
+                workspaceId = workspaceId,
+                projectId = null,
                 name = defaultViewName,
                 layoutType = LayoutType.LIST,
                 configJson = ViewConfigCodec.encode(ViewConfig(LayoutType.LIST)),
@@ -132,29 +163,49 @@ class SavedViewRepository(
      */
     suspend fun createView(projectId: String, name: String): SavedViewEntity =
         transactor.inTransaction {
-            val clean = cleanName(name)
             val project = projectDao.find(projectId)
                 ?: throw IllegalArgumentException("Unknown project")
-            val existing = savedViewDao.listForProject(projectId)
-            val source = existing.firstOrNull { it.isDefault } ?: existing.firstOrNull()
-            val now = clock.instant()
-            val view = SavedViewEntity(
-                id = UUID.randomUUID().toString(),
-                workspaceId = project.workspaceId,
-                projectId = projectId,
-                name = clean,
-                layoutType = source?.layoutType ?: LayoutType.LIST,
-                configJson = source?.configJson
-                    ?: ViewConfigCodec.encode(ViewConfig(LayoutType.LIST)),
-                isDefault = true,
-                sortOrder = (existing.maxOfOrNull { it.sortOrder } ?: 0) + 1,
-                createdAt = now,
-                updatedAt = now,
-            )
-            savedViewDao.clearDefaultForProject(projectId)
-            savedViewDao.upsert(view)
-            view
+            insertView(project.workspaceId, projectId, name)
         }
+
+    /** The same for the workspace's flat list, which belongs to no project. */
+    suspend fun createWorkspaceView(workspaceId: String, name: String): SavedViewEntity =
+        transactor.inTransaction { insertView(workspaceId, null, name) }
+
+    private suspend fun insertView(
+        workspaceId: String,
+        projectId: String?,
+        name: String,
+    ): SavedViewEntity {
+        val clean = cleanName(name)
+        val existing = if (projectId == null) {
+            savedViewDao.listForWorkspace(workspaceId)
+        } else {
+            savedViewDao.listForProject(projectId)
+        }
+        val source = existing.firstOrNull { it.isDefault } ?: existing.firstOrNull()
+        val now = clock.instant()
+        val view = SavedViewEntity(
+            id = UUID.randomUUID().toString(),
+            workspaceId = workspaceId,
+            projectId = projectId,
+            name = clean,
+            layoutType = source?.layoutType ?: LayoutType.LIST,
+            configJson = source?.configJson
+                ?: ViewConfigCodec.encode(ViewConfig(LayoutType.LIST)),
+            isDefault = true,
+            sortOrder = (existing.maxOfOrNull { it.sortOrder } ?: 0) + 1,
+            createdAt = now,
+            updatedAt = now,
+        )
+        if (projectId == null) {
+            savedViewDao.clearDefaultForWorkspace(workspaceId)
+        } else {
+            savedViewDao.clearDefaultForProject(projectId)
+        }
+        savedViewDao.upsert(view)
+        return view
+    }
 
     /** Switching views changes which one the project opens with, nothing else. */
     suspend fun selectView(projectId: String, viewId: String) {
@@ -164,6 +215,20 @@ class SavedViewRepository(
             if (view.projectId != projectId) throw IllegalArgumentException("View belongs elsewhere")
             if (view.isDefault) return@inTransaction
             savedViewDao.clearDefaultForProject(projectId)
+            savedViewDao.upsert(view.copy(isDefault = true, updatedAt = clock.instant()))
+        }
+    }
+
+    /** The same for the workspace's own views. */
+    suspend fun selectWorkspaceView(workspaceId: String, viewId: String) {
+        transactor.inTransaction {
+            val view = savedViewDao.find(viewId)
+                ?: throw IllegalArgumentException("Unknown view")
+            if (view.projectId != null || view.workspaceId != workspaceId) {
+                throw IllegalArgumentException("View belongs elsewhere")
+            }
+            if (view.isDefault) return@inTransaction
+            savedViewDao.clearDefaultForWorkspace(workspaceId)
             savedViewDao.upsert(view.copy(isDefault = true, updatedAt = clock.instant()))
         }
     }
@@ -197,17 +262,19 @@ class SavedViewRepository(
     }
 
     /**
-     * A project keeps at least one view, because a screen with no view has nothing
+     * A screen keeps at least one view, because a screen with no view has nothing
      * to draw. Deleting the view in use makes the first remaining one current.
      */
     suspend fun deleteView(viewId: String) {
         transactor.inTransaction {
             val view = savedViewDao.find(viewId)
                 ?: throw IllegalArgumentException("Unknown view")
-            val projectId = view.projectId
-                ?: throw IllegalArgumentException("A workspace view is not deleted here")
-            val siblings = savedViewDao.listForProject(projectId)
-            require(siblings.size > 1) { "A project keeps at least one view" }
+            val siblings = if (view.projectId == null) {
+                savedViewDao.listForWorkspace(view.workspaceId)
+            } else {
+                savedViewDao.listForProject(view.projectId)
+            }
+            require(siblings.size > 1) { "A screen keeps at least one view" }
             if (view.isDefault) {
                 val next = siblings.first { it.id != view.id }
                 savedViewDao.upsert(next.copy(isDefault = true, updatedAt = clock.instant()))

@@ -220,6 +220,7 @@
     <string name="my_tasks_search_empty_title">No task matches</string>
     <string name="my_tasks_search_empty_body">Change the words, or clear the search to see every task.</string>
     <string name="my_tasks_result_detail">%1$d of %2$d</string>
+    <string name="my_tasks_filter_empty_body">Clear the filter to see every task you have.</string>
 
     <string name="capture_new">New task</string>
     <string name="capture_project">Project</string>

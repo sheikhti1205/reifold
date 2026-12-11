@@ -84,6 +84,7 @@ fun ViewOptionsSheet(
     onDeleteView: () -> Unit,
     onApply: (TaskSort, GroupBy, Set<TaskProperty>) -> Unit,
     onDismiss: () -> Unit,
+    grouping: Boolean = true,
 ) {
     var sort by remember(initialSort) { mutableStateOf(initialSort) }
     var group by remember(initialGroup) { mutableStateOf(initialGroup) }
@@ -172,22 +173,29 @@ fun ViewOptionsSheet(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                SheetGroup(title = stringResource(R.string.view_group)) {
-                    GroupBy.entries.forEach { option ->
-                        FilterChip(
-                            selected = group == option,
-                            onClick = { group = option },
-                            label = { Text(groupLabel(option)) },
+            /*
+             * Grouping belongs to a screen that draws group headings. A flat list
+             * across every project has no grouping control, so the sheet does not
+             * offer one there.
+             */
+            if (grouping) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    SheetGroup(title = stringResource(R.string.view_group)) {
+                        GroupBy.entries.forEach { option ->
+                            FilterChip(
+                                selected = group == option,
+                                onClick = { group = option },
+                                label = { Text(groupLabel(option)) },
+                            )
+                        }
+                    }
+                    if (layout == LayoutType.BOARD) {
+                        Text(
+                            text = stringResource(R.string.view_group_board_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-                if (layout == LayoutType.BOARD) {
-                    Text(
-                        text = stringResource(R.string.view_group_board_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
 

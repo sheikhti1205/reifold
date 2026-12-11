@@ -552,3 +552,10 @@ Each project's columns are now editable from its row: add, rename, recolour, reo
 and delete. A status keeps its category when it is renamed, because the category is
 what completion means. Deleting is refused while the status holds tasks, and the last
 status cannot be deleted, because a project without a column cannot take work.
+
+## 2026-12-11: The flat list keeps its own views
+
+A project owns its views. The flat list across every project had none, so a filter chosen there could not persist and no second arrangement could be saved. Views now also belong to the workspace and no project, created on first look the way a project's is, and a screen keeps at least one.
+
+The flat list filters by priority and deadline only. A status is defined inside one project and two projects can give a different column the same name, so offering every status together would mislead about what the filter means. Grouping is not offered there either, because the list draws no group headings.
+
