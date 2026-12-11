@@ -1167,7 +1167,11 @@ def main():
     expect("Nothing is overdue", "Home at 360 dp")
     screenshot("25b-narrow-home")
     tap_navigation("My Tasks")
-    expect("ALL TASKS", "My Tasks at 360 dp")
+    # The list keeps whichever grouping was last chosen, so the heading under the
+    # title is a group name and not the list's own. The subtitle and a drawn task
+    # prove the destination opened at this width without depending on that choice.
+    expect("Every task you have, across all projects.", "My Tasks at 360 dp")
+    expect("Write the brief", "the task at 360 dp")
     screenshot("25c-narrow-my-tasks")
     tap_navigation("You")
     expect("PROFILE", "You at 360 dp")
