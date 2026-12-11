@@ -77,10 +77,7 @@ fun WorkScreen(
     // Status failures belong inside the statuses dialog, which covers the screen's
     // own banner while it is open.
     val statusFailure = if (statusesOf != null) {
-        message?.takeIf {
-            it == WorkViewModel.Message.StatusDeleteFailed ||
-                it == WorkViewModel.Message.StatusFailed
-        }
+        message?.takeIf { it.isStatusFailure }
     } else {
         null
     }
@@ -129,7 +126,13 @@ fun WorkScreen(
                             openProject(project.project.id, project.project.name)
                         },
                         onEdit = { editingId = it.project.id },
-                        onStatuses = { statusesOf = it.project.id },
+                        onStatuses = { project ->
+                            // A refusal from an earlier dialog is discarded
+                            // before this one opens, including one that landed
+                            // after that dialog closed.
+                            if (message?.isStatusFailure == true) viewModel.messageShown()
+                            statusesOf = project.project.id
+                        },
                         onArchive = { viewModel.archive(it.project.id) },
                         onRenameFolder = { renamingFolderId = it.id },
                         onDeleteFolder = { deletingFolderId = it.id },
@@ -306,6 +309,10 @@ fun WorkScreen(
         }
     }
 }
+
+private val WorkViewModel.Message.isStatusFailure: Boolean
+    get() = this == WorkViewModel.Message.StatusDeleteFailed ||
+        this == WorkViewModel.Message.StatusFailed
 
 private val WorkViewModel.Message.textRes: Int
     get() = when (this) {

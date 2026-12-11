@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.reifold.app.R
 import dev.reifold.app.core.design.theme.ReiFoldTheme
@@ -60,6 +61,7 @@ class StatusDialogTest {
         }
 
         compose.onNodeWithText("This is the only status that can finish work, so it stays.")
+            .performScrollTo()
             .assertIsDisplayed()
         compose.onNodeWithText("Delete status").assertDoesNotExist()
     }
@@ -99,6 +101,8 @@ class StatusDialogTest {
             }
         }
 
-        compose.onNodeWithText("This status cannot be deleted.").assertIsDisplayed()
+        compose.onNodeWithText("This status cannot be deleted.")
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }
