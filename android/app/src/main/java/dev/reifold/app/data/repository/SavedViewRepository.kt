@@ -30,6 +30,7 @@ class SavedViewRepository(
     private val projectDao: ProjectDao,
     private val transactor: Transactor,
     private val defaultViewName: String,
+    private val workspaceViewName: String = defaultViewName,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -82,7 +83,7 @@ class SavedViewRepository(
                 id = UUID.randomUUID().toString(),
                 workspaceId = workspaceId,
                 projectId = null,
-                name = defaultViewName,
+                name = workspaceViewName,
                 layoutType = LayoutType.LIST,
                 configJson = ViewConfigCodec.encode(ViewConfig(LayoutType.LIST)),
                 isDefault = true,

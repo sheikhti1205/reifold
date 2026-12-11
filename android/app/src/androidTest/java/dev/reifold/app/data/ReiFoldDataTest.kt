@@ -96,6 +96,7 @@ class ReiFoldDataTest {
             projectDao = database.projectDao(),
             transactor = RoomTransactor(database),
             defaultViewName = "Tasks",
+            workspaceViewName = "All tasks",
             clock = clock,
         )
         activityRepository = ActivityRepository(database.activityDao())
@@ -618,6 +619,10 @@ class ReiFoldDataTest {
 
         assertEquals(first.id, again.id)
         assertNull(again.projectId)
+        // The flat list names its own view, so its heading reads "All tasks"
+        // rather than borrowing the name a project's task list uses.
+        assertEquals("All tasks", first.name)
+        assertEquals("Tasks", projectView.name)
         assertEquals(
             listOf(first.id),
             savedViewRepository.observeWorkspaceViews(workspaceId).first().map { it.id },

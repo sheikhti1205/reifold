@@ -62,6 +62,7 @@ class AppContainer(context: Context) {
         projectDao = database.projectDao(),
         transactor = RoomTransactor(database),
         defaultViewName = applicationContext.getString(R.string.project_tasks),
+        workspaceViewName = applicationContext.getString(R.string.my_tasks_all),
     )
 
     val taskRepository = TaskRepository(
