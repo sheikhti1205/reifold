@@ -147,6 +147,18 @@ the browser prototype.
   task appears in one of the first three and never twice. Each project row opens
   the project over Home, and All projects switches to Work when more than three
   projects exist.
+- Deleting a status asks for confirmation first. The refusal names every reason:
+  the status still holds tasks, or the project would lose its only column that
+  takes new work or its only column that finishes work.
+- A project can no longer be left without a column that can finish work, in the
+  store or in a backup file. A finished task that remembered a deleted column is
+  forgotten by it, so reopening lands in a column the project still has, and the
+  file that task exports can be restored again.
+- A backup file is refused when a choice property carries a value outside its
+  offered choices, or when two properties in one scope differ only by spacing
+  and case.
+- The light theme's failure and success tones meet WCAG AA against the surfaces
+  they fill, and the contrast test now measures each tone on its own container.
 
 ### Browser prototype
 

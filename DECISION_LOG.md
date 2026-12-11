@@ -592,3 +592,25 @@ small margin, because a dialog fills a higher surface than the page. The tone is
 one step darker, the dark theme's muted tone one step lighter for the same reason
 on a tinted container, and the contrast test now measures both text tones against
 every container the screens draw them on rather than only against the canvas.
+
+## 2026-12-12: A deleted column leaves no dangling memory
+
+Two rules close the paths that could leave a project or a file in a state the
+screens cannot draw. Deleting a status is refused when it is the last one in its
+category that the project needs: one column has to take new work, and one has to
+finish it, so the checkbox and the Add task control always have a target. A
+finished task remembers the column it came from, and that memory has no foreign
+key, so deleting the column now clears it in the same transaction. Reopening then
+lands in the first column that takes work instead of into a column that no longer
+exists.
+
+The backup validator applies the same two rules, because a file is another way
+into the store: every project in a file needs a finished status, and every value
+of a choice property has to name one of the choices the property offers. Property
+names are compared after trimming as well as ignoring case, which is how the
+repository already treats them. The light theme's failure and success tones are
+darker so they pass AA on every surface they fill, not only on the canvas, and the
+contrast test now covers the error role and the low and highest surfaces.
+
+Deleting a status also asks for confirmation, because it changes the columns the
+whole project uses and cannot be undone.

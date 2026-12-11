@@ -7,7 +7,8 @@ import androidx.compose.ui.graphics.Color
 /**
  * Roles that are deliberately separate from the accent: status, priority and
  * failure must never borrow the user's chosen colour. Values are tuned for
- * WCAG AA against the canvas of their own theme; [ContrastTest] enforces it.
+ * WCAG AA against the canvas of their own theme and the tone each role fills;
+ * [ContrastTest] enforces both.
  */
 @Immutable
 data class SemanticColors(
@@ -23,11 +24,11 @@ data class SemanticColors(
 )
 
 internal val LightSemanticColors = SemanticColors(
-    success = Color(0xFF23845B),
+    success = Color(0xFF1F7A52),
     successContainer = Color(0xFFE7F3EC),
     warning = Color(0xFF9A6114),
     warningContainer = Color(0xFFFBF0DE),
-    danger = Color(0xFFC34D54),
+    danger = Color(0xFFB23F47),
     dangerContainer = Color(0xFFFBE9EA),
     info = Color(0xFF3D6B8F),
     infoContainer = Color(0xFFE7EFF6),

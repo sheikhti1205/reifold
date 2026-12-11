@@ -27,6 +27,8 @@ class ContrastTest {
         assertBody(LightScheme.error, LightScheme.background, "light danger text")
         assertBody(LightSemanticColors.success, LightScheme.background, "light success text")
         assertBody(LightSemanticColors.warning, LightScheme.background, "light warning text")
+        assertBody(LightSemanticColors.danger, LightScheme.background, "light danger text")
+        assertBody(LightSemanticColors.info, LightScheme.background, "light info text")
     }
 
     @Test
@@ -37,9 +39,10 @@ class ContrastTest {
     }
 
     /**
-     * Dialog bodies and chips draw text on a container, not on the canvas. A
-     * secondary tone that passes on white can still fail on the surface a dialog
-     * fills, which is what happened in the light theme.
+     * Dialog bodies, chips and sheets draw text on a container, not on the
+     * canvas. A secondary tone that passes on white can still fail on the
+     * surface a dialog fills, which is what happened in the light theme, and
+     * danger text inside a dialog is subject to the same rule.
      */
     @Test
     fun textOnContainersPassesAa() {
@@ -49,15 +52,27 @@ class ContrastTest {
             "amoled" to AmoledScheme,
         )
         for ((name, scheme) in themes) {
-            val containers = listOf(
+            val neutralTones = listOf(
+                "the lowest surface" to scheme.surfaceContainerLowest,
+                "the low surface" to scheme.surfaceContainerLow,
+                "the plain surface" to scheme.surfaceContainer,
+                "the high surface" to scheme.surfaceContainerHigh,
+                "the highest surface" to scheme.surfaceContainerHighest,
+                "the error container" to scheme.errorContainer,
+            )
+            for ((surface, colour) in neutralTones) {
+                assertBody(scheme.onSurface, colour, "$name body text on $surface")
+                assertBody(scheme.onSurfaceVariant, colour, "$name secondary text on $surface")
+                assertBody(scheme.error, colour, "$name danger text on $surface")
+            }
+            // A filled accent container carries its own content colour, so only
+            // the neutral text tones are measured against it.
+            val accentTones = listOf(
                 "the primary container" to scheme.primaryContainer,
                 "the secondary container" to scheme.secondaryContainer,
                 "the tertiary container" to scheme.tertiaryContainer,
-                "the error container" to scheme.errorContainer,
-                "the high surface" to scheme.surfaceContainerHigh,
-                "the highest surface" to scheme.surfaceContainerHighest,
             )
-            for ((surface, colour) in containers) {
+            for ((surface, colour) in accentTones) {
                 assertBody(scheme.onSurface, colour, "$name body text on $surface")
                 assertBody(scheme.onSurfaceVariant, colour, "$name secondary text on $surface")
             }
@@ -81,6 +96,15 @@ class ContrastTest {
                 scheme.errorContainer,
                 "$name text on the error container tone",
             )
+            val semantic = when (name) {
+                "light" -> LightSemanticColors
+                "dark" -> DarkSemanticColors
+                else -> AmoledSemanticColors
+            }
+            assertBody(semantic.success, semantic.successContainer, "$name success on its tone")
+            assertBody(semantic.warning, semantic.warningContainer, "$name warning on its tone")
+            assertBody(semantic.danger, semantic.dangerContainer, "$name danger on its tone")
+            assertBody(semantic.info, semantic.infoContainer, "$name info on its tone")
         }
     }
 

@@ -65,6 +65,7 @@ class ProjectEditTest {
                 DefaultStatus("Backlog", StatusCategory.NOT_STARTED),
                 DefaultStatus("Done", StatusCategory.DONE),
             ),
+            transactor = RoomTransactor(database),
             clock = clock,
         )
         workspaceId = workspaceRepository.ensurePersonalWorkspace().id

@@ -12,6 +12,7 @@ import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ProjectRepository
+import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
 import java.time.Clock
 import java.time.Instant
@@ -64,6 +65,7 @@ class ProjectStatusTest {
                 DefaultStatus("Doing", StatusCategory.ACTIVE),
                 DefaultStatus("Done", StatusCategory.DONE),
             ),
+            transactor = RoomTransactor(database),
             clock = clock,
         )
         workspaceId = workspaceRepository.ensurePersonalWorkspace().id
@@ -141,6 +143,60 @@ class ProjectStatusTest {
             runBlocking { projectRepository.deleteStatus(backlog.id) }
         }
         assertEquals(2, projectRepository.observeStatuses(project.id).first().size)
+    }
+
+    @Test
+    fun theOnlyFinishedStatusCannotBeDeleted() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        projectRepository.deleteStatus(statuses.single { it.name == "Doing" }.id)
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { projectRepository.deleteStatus(done.id) }
+        }
+        assertEquals(
+            listOf("Backlog", "Done"),
+            projectRepository.observeStatuses(project.id).first().map { it.name },
+        )
+    }
+
+    /**
+     * A finished task remembers the status it came from. When that status is
+     * deleted, reopening has to land in the fallback rather than in a column the
+     * project no longer has.
+     */
+    @Test
+    fun aDeletedStatusIsForgottenByTheTaskThatFinishedFromIt() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val backlog = statuses.single { it.name == "Backlog" }
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        val tasks = TaskRepository(
+            taskDao = database.taskDao(),
+            projectDao = database.projectDao(),
+            activity = ActivityRecorder(
+                activityDao = database.activityDao(),
+                transactor = RoomTransactor(database),
+                clock = clock,
+            ),
+            clock = clock,
+        )
+        val task = tasks.createTask(project.id, backlog.id, "Write the brief")
+        tasks.completeTask(task.id, done.id)
+
+        projectRepository.deleteStatus(backlog.id)
+
+        val finished = checkNotNull(database.taskDao().find(task.id))
+        assertEquals(done.id, finished.statusId)
+        assertNull(finished.previousStatusId)
+
+        val fallback = checkNotNull(projectRepository.firstOpenStatus(project.id))
+        tasks.reopenTask(task.id, fallback.id)
+
+        val reopened = checkNotNull(database.taskDao().find(task.id))
+        assertEquals(fallback.id, reopened.statusId)
+        assertNull(reopened.completedAt)
     }
 
     @Test

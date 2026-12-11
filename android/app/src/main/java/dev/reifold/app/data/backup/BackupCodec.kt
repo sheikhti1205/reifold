@@ -21,6 +21,7 @@ import dev.reifold.app.data.local.entity.TagEntity
 import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.local.entity.TaskTagEntity
 import dev.reifold.app.data.local.entity.WorkspaceEntity
+import dev.reifold.app.data.model.CustomFieldOptions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -178,10 +179,17 @@ object BackupCodec {
         if (data.statuses.any { it.projectId !in projectIds }) {
             return BackupProblem.BrokenReferences
         }
-        // A project always opens with a status, and the screen offers new work only
-        // while one that can take it exists. A project with none has no readable
-        // board and no way to add a task.
-        if (data.projects.any { project -> data.statuses.none { it.projectId == project.id } }) {
+        // A project always opens with a status, the screen offers new work only
+        // while one that can take it exists, and completion needs one that can
+        // finish it. A project missing either kind draws a control that cannot
+        // work.
+        if (data.projects.any { project ->
+                data.statuses.none { it.projectId == project.id } ||
+                    data.statuses.none {
+                        it.projectId == project.id && it.category == StatusCategory.DONE
+                    }
+            }
+        ) {
             return BackupProblem.BrokenReferences
         }
         if (data.tasks.any {
@@ -267,10 +275,10 @@ object BackupCodec {
         if (definitionIds.duplicates() || data.customFieldValues.map { it.id }.duplicates()) {
             return BackupProblem.BrokenReferences
         }
-        // A scope keeps one property per name, ignoring case, so a file cannot
-        // restore two that the screen could not tell apart.
+        // A scope keeps one property per name, ignoring case and surrounding
+        // space, so a file cannot restore two that the screen could not tell apart.
         if (data.customFieldDefinitions
-                .map { Triple(it.scopeType.name, it.scopeId, it.name.lowercase()) }
+                .map { Triple(it.scopeType.name, it.scopeId, it.name.trim().lowercase()) }
                 .duplicates()
         ) {
             return BackupProblem.BrokenReferences
@@ -294,6 +302,7 @@ object BackupCodec {
                 definition == null ||
                     task == null ||
                     !value.matchesType(definition.type) ||
+                    !value.offersOnlyChoicesOf(definition) ||
                     when (definition.scopeType) {
                         CustomFieldScope.PROJECT -> definition.scopeId != task.projectId
                         CustomFieldScope.WORKSPACE -> definition.scopeId != task.workspaceId
@@ -328,6 +337,31 @@ object BackupCodec {
             CustomFieldType.DATE -> dateValue != null
             CustomFieldType.CHECKBOX -> booleanValue != null
             CustomFieldType.MULTI_SELECT -> jsonValue != null
+        }
+    }
+
+    /**
+     * A select value names one of the property's fixed choices. A file that
+     * carries something else would restore a task holding a choice the screen
+     * cannot offer again.
+     */
+    private fun CustomFieldValueEntity.offersOnlyChoicesOf(
+        definition: CustomFieldDefinitionEntity,
+    ): Boolean {
+        val choices = CustomFieldOptions.decode(definition).toSet()
+        return when (definition.type) {
+            CustomFieldType.SINGLE_SELECT ->
+                textValue != null && choices.contains(textValue)
+            CustomFieldType.MULTI_SELECT -> {
+                val raw = jsonValue ?: return false
+                val selected = try {
+                    JSONArray(raw)
+                } catch (error: Exception) {
+                    return false
+                }
+                (0 until selected.length()).all { index -> selected.optString(index) in choices }
+            }
+            else -> true
         }
     }
 

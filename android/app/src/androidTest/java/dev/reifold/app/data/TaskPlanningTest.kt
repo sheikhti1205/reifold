@@ -69,6 +69,7 @@ class TaskPlanningTest {
                 DefaultStatus("To do", StatusCategory.NOT_STARTED),
                 DefaultStatus("Done", StatusCategory.DONE),
             ),
+            transactor = RoomTransactor(database),
             clock = clock,
         )
         tasks = TaskRepository(

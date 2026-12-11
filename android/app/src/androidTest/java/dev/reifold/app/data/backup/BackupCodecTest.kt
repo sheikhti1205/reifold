@@ -22,6 +22,7 @@ import dev.reifold.app.data.local.entity.TagEntity
 import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.local.entity.TaskTagEntity
 import dev.reifold.app.data.local.entity.WorkspaceEntity
+import dev.reifold.app.data.model.CustomFieldOptions
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -75,6 +76,13 @@ class BackupCodecTest {
             category = StatusCategory.NOT_STARTED,
             sortOrder = 0,
         )
+        val doneStatus = ProjectStatusEntity(
+            id = "done",
+            projectId = project.id,
+            name = "Done",
+            category = StatusCategory.DONE,
+            sortOrder = 1,
+        )
         val task = TaskEntity(
             id = "task",
             workspaceId = workspace.id,
@@ -98,7 +106,7 @@ class BackupCodecTest {
             workspaces = listOf(workspace),
             folders = listOf(folder),
             projects = listOf(project),
-            statuses = listOf(status),
+            statuses = listOf(status, doneStatus),
             tasks = listOf(task),
             checklistItems = listOf(
                 ChecklistItemEntity(
@@ -227,7 +235,8 @@ class BackupCodecTest {
     @Test
     fun projectInAnotherWorkspacesFolderIsRefused() {
         val original = fullBackup()
-        val otherWorkspace = original.workspaces.first().copy(id = "other", name = "Other")
+        val otherWorkspace = original.workspaces.first()
+            .copy(id = "other", name = "Other", kind = WorkspaceKind.TEAM)
         val otherFolder = original.folders.first().copy(id = "folder-b", workspaceId = "other")
         val broken = original.copy(
             workspaces = original.workspaces + otherWorkspace,
@@ -339,8 +348,11 @@ class BackupCodecTest {
     fun taskWithForeignStatusIsRefused() {
         val original = fullBackup()
         val otherProject = original.projects.first().copy(id = "other", name = "Other")
+        val otherStatus = original.statuses.first().copy(id = "status-2", projectId = "other")
+        val otherDone = original.statuses.last().copy(id = "done-2", projectId = "other")
         val broken = original.copy(
             projects = original.projects + otherProject,
+            statuses = original.statuses + otherStatus + otherDone,
             tasks = original.tasks.map { it.copy(projectId = otherProject.id) },
         )
 
@@ -381,7 +393,8 @@ class BackupCodecTest {
     @Test
     fun taskInAnotherWorkspacesProjectIsRefused() {
         val original = fullBackup()
-        val otherWorkspace = original.workspaces.first().copy(id = "other", name = "Other")
+        val otherWorkspace = original.workspaces.first()
+            .copy(id = "other", name = "Other", kind = WorkspaceKind.TEAM)
         val broken = original.copy(
             workspaces = original.workspaces + otherWorkspace,
             tags = original.tags.map { it.copy(workspaceId = "other") },
@@ -394,7 +407,8 @@ class BackupCodecTest {
     @Test
     fun tagFromAnotherWorkspaceIsRefused() {
         val original = fullBackup()
-        val otherWorkspace = original.workspaces.first().copy(id = "other", name = "Other")
+        val otherWorkspace = original.workspaces.first()
+            .copy(id = "other", name = "Other", kind = WorkspaceKind.TEAM)
         val broken = original.copy(
             workspaces = original.workspaces + otherWorkspace,
             tags = original.tags.map { it.copy(workspaceId = "other") },
@@ -419,9 +433,10 @@ class BackupCodecTest {
         val original = fullBackup()
         val otherProject = original.projects.first().copy(id = "other", name = "Other")
         val otherStatus = original.statuses.first().copy(id = "status-2", projectId = "other")
+        val otherDone = original.statuses.last().copy(id = "done-2", projectId = "other")
         val broken = original.copy(
             projects = original.projects + otherProject,
-            statuses = original.statuses + otherStatus,
+            statuses = original.statuses + otherStatus + otherDone,
             tasks = original.tasks.map { it.copy(previousStatusId = "status-2") },
         )
 
@@ -483,12 +498,90 @@ class BackupCodecTest {
         assertNull(BackupCodec.validate(good))
     }
 
-    private fun definition(type: CustomFieldType, name: String) = CustomFieldDefinitionEntity(
+    @Test
+    fun aChoiceThePropertyDoesNotOfferIsRefused() {
+        val broken = withCustomField(
+            type = CustomFieldType.SINGLE_SELECT,
+            value = value(text = "High"),
+            options = listOf("Low", "Medium"),
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun aChoiceThePropertyOffersIsAccepted() {
+        val good = withCustomField(
+            type = CustomFieldType.SINGLE_SELECT,
+            value = value(text = "Medium"),
+            options = listOf("Low", "Medium"),
+        )
+
+        assertNull(BackupCodec.validate(good))
+    }
+
+    @Test
+    fun aMultipleChoiceOutOfItsOffersIsRefused() {
+        val broken = withCustomField(
+            type = CustomFieldType.MULTI_SELECT,
+            value = value(json = """["Low","High"]"""),
+            options = listOf("Low", "Medium"),
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun propertyNamesThatDifferOnlyBySpaceAreRefused() {
+        val original = fullBackup()
+        val first = definition(CustomFieldType.TEXT, "Effort")
+        val second = first.copy(id = "definition-2", name = " Effort ")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(
+                original.copy(customFieldDefinitions = listOf(first, second)),
+            ),
+        )
+    }
+
+    @Test
+    fun aProjectWithoutAFinishedStatusIsRefused() {
+        val original = fullBackup()
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(
+                original.copy(
+                    statuses = original.statuses.filter { it.category != StatusCategory.DONE },
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun aFinishedTaskThatRemembersItsStatusIsAccepted() {
+        val original = fullBackup()
+        val finished = original.copy(
+            tasks = original.tasks.map {
+                it.copy(completedAt = at, previousStatusId = "status")
+            },
+        )
+
+        assertNull(BackupCodec.validate(finished))
+    }
+
+    private fun definition(
+        type: CustomFieldType,
+        name: String,
+        options: List<String> = emptyList(),
+    ) = CustomFieldDefinitionEntity(
         id = "definition",
         scopeType = CustomFieldScope.PROJECT,
         scopeId = "project",
         name = name,
         type = type,
+        optionsJson = if (options.isEmpty()) null else CustomFieldOptions.encode(options),
         createdAt = at,
         updatedAt = at,
     )
@@ -496,12 +589,14 @@ class BackupCodecTest {
     private fun value(
         text: String? = null,
         number: Double? = null,
+        json: String? = null,
     ) = CustomFieldValueEntity(
         id = "value",
         taskId = "task",
         fieldDefinitionId = "definition",
         textValue = text,
         numberValue = number,
+        jsonValue = json,
         createdAt = at,
         updatedAt = at,
     )
@@ -509,10 +604,11 @@ class BackupCodecTest {
     private fun withCustomField(
         type: CustomFieldType,
         value: CustomFieldValueEntity,
+        options: List<String> = emptyList(),
     ): BackupData {
         val original = fullBackup()
         return original.copy(
-            customFieldDefinitions = listOf(definition(type, "Effort")),
+            customFieldDefinitions = listOf(definition(type, "Effort", options)),
             customFieldValues = listOf(value),
         )
     }

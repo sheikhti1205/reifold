@@ -66,6 +66,7 @@ class TagRepositoryTest {
                 DefaultStatus("To do", StatusCategory.NOT_STARTED),
                 DefaultStatus("Done", StatusCategory.DONE),
             ),
+            transactor = RoomTransactor(database),
             clock = clock,
         )
         val tasks = TaskRepository(

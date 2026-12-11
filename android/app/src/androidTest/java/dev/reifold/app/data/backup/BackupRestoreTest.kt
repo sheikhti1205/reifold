@@ -74,6 +74,7 @@ class BackupRestoreTest {
             taskDao = database.taskDao(),
             activity = ActivityRecorder(activityDao = database.activityDao(), transactor = transactor, clock = clock),
             defaultStatuses = statuses,
+            transactor = transactor,
             clock = clock,
         )
     }
@@ -171,6 +172,29 @@ class BackupRestoreTest {
         assertEquals(
             listOf("Launch"),
             clean.projectDao().observeActive().first().map { it.name },
+        )
+    }
+
+    @Test
+    fun aTaskWhosePreviousStatusWasDeletedStillRestores() = runBlocking {
+        val sourceWorkspace = workspace(source).ensurePersonalWorkspace()
+        val sourceProject = projects(source).createProject(sourceWorkspace.id, "Launch")
+        projects(source).addStatus(sourceProject.id, "Waiting", StatusCategory.ACTIVE)
+        val sourceStatuses = projects(source).observeStatuses(sourceProject.id).first()
+        val open = sourceStatuses.single { it.name == "To do" }
+        val done = sourceStatuses.single { it.category == StatusCategory.DONE }
+        val task = tasks(source).createTask(sourceProject.id, open.id, "From the backup")
+        tasks(source).completeTask(task.id, done.id)
+
+        projects(source).deleteStatus(open.id)
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(backups(source).snapshot()))
+        assertTrue(decoded is BackupDecode.Valid)
+        backups(clean).replaceWith((decoded as BackupDecode.Valid).data)
+
+        assertEquals(
+            listOf("From the backup"),
+            clean.taskDao().observeActive().first().map { it.title },
         )
     }
 }

@@ -4,6 +4,7 @@ import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.DefaultStatus
 import dev.reifold.app.core.model.ProjectColour
 import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.data.Transactor
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
 import dev.reifold.app.data.local.entity.ProjectEntity
@@ -22,6 +23,7 @@ class ProjectRepository(
     private val taskDao: TaskDao,
     private val activity: ActivityRecorder,
     private val defaultStatuses: List<DefaultStatus>,
+    private val transactor: Transactor,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -169,8 +171,10 @@ class ProjectRepository(
 
     /**
      * A status that still holds tasks is refused, and so is the last status that
-     * can take new work. Moving the tasks is the user's decision, and a project
-     * whose only status is finished cannot take work at all.
+     * can take new work or the last one that can finish it. Moving the tasks is
+     * the user's decision, and a project without either kind of status has a
+     * checkbox that cannot work. A finished task that came from this status keeps
+     * no memory of it, so reopening it lands in the fallback the screen gives.
      */
     suspend fun deleteStatus(statusId: String) {
         val status = requireStatus(statusId)
@@ -186,7 +190,15 @@ class ProjectRepository(
         ) {
             "A project keeps a status for new work"
         }
-        projectDao.deleteStatus(statusId)
+        check(
+            siblings.any { it.id != statusId && it.category == StatusCategory.DONE },
+        ) {
+            "A project keeps a status for finished work"
+        }
+        transactor.inTransaction {
+            taskDao.forgetPreviousStatus(statusId, clock.instant())
+            projectDao.deleteStatus(statusId)
+        }
     }
 
     /** A new status lands after the ones the project already has. */

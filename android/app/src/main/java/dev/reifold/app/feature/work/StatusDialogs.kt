@@ -161,7 +161,8 @@ fun StatusEditDialog(
     onDismiss: () -> Unit,
     onSave: (name: String, colour: ProjectColour?, category: StatusCategory) -> Unit,
     onDelete: (() -> Unit)? = null,
-) {    var name by rememberSaveable(status?.id) { mutableStateOf(status?.name.orEmpty()) }
+) {
+    var name by rememberSaveable(status?.id) { mutableStateOf(status?.name.orEmpty()) }
     var colour by rememberSaveable(status?.id) { mutableStateOf(status?.colour) }
     var category by rememberSaveable(status?.id) {
         mutableStateOf(status?.category ?: StatusCategory.NOT_STARTED)

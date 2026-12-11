@@ -228,6 +228,9 @@ fun WorkScreen(
             .collectAsStateWithLifecycle(initialValue = emptyList())
         var editingStatusId by rememberSaveable(statusProjectId) { mutableStateOf<String?>(null) }
         var addingStatus by rememberSaveable(statusProjectId) { mutableStateOf(false) }
+        var confirmingStatusDeleteId by rememberSaveable(statusProjectId) {
+            mutableStateOf<String?>(null)
+        }
 
         if (project != null) {
             StatusesDialog(
@@ -248,7 +251,26 @@ fun WorkScreen(
                     editingStatusId = null
                     viewModel.updateStatus(editingStatus.id, name, colour)
                 },
-                onDelete = { viewModel.deleteStatus(editingStatus.id) },
+                onDelete = {
+                    editingStatusId = null
+                    confirmingStatusDeleteId = editingStatus.id
+                },
+            )
+        }
+
+        val confirmingStatusDelete = statuses.firstOrNull {
+            it.id == confirmingStatusDeleteId
+        }
+        if (confirmingStatusDelete != null) {
+            ConfirmDialog(
+                title = stringResource(R.string.status_delete_title),
+                body = stringResource(R.string.status_delete_body),
+                confirmLabel = stringResource(R.string.status_delete),
+                onDismiss = { confirmingStatusDeleteId = null },
+                onConfirm = {
+                    confirmingStatusDeleteId = null
+                    viewModel.deleteStatus(confirmingStatusDelete.id)
+                },
             )
         }
 

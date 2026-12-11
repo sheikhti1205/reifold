@@ -35,9 +35,10 @@ class AppContainer(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val database = ReiFoldDatabase.build(applicationContext)
+    private val transactor = RoomTransactor(database)
     private val activityRecorder = ActivityRecorder(
         activityDao = database.activityDao(),
-        transactor = RoomTransactor(database),
+        transactor = transactor,
     )
 
     val workspaceRepository = WorkspaceRepository(
@@ -50,6 +51,7 @@ class AppContainer(context: Context) {
         taskDao = database.taskDao(),
         activity = activityRecorder,
         defaultStatuses = defaultStatuses(),
+        transactor = transactor,
     )
 
     val folderRepository = FolderRepository(

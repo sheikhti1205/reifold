@@ -83,6 +83,7 @@ class ReiFoldDataTest {
             taskDao = database.taskDao(),
             activity = activityRecorder,
             defaultStatuses = DEFAULT_STATUSES,
+            transactor = RoomTransactor(database),
             clock = clock,
         )
         taskRepository = TaskRepository(

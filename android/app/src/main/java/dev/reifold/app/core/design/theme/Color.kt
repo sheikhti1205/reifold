@@ -10,7 +10,7 @@ private val InkMuted = Color(0xFF59616D)
 private val Slate = Color(0xFF53657E)
 private val SlateSoft = Color(0xFFDCE3EE)
 private val SlateOnDark = Color(0xFFA9BBD3)
-private val ErrorRed = Color(0xFFC34D54)
+private val ErrorRed = Color(0xFFB23F47)
 private val ErrorRedSoft = Color(0xFFFBE7E8)
 private val ErrorRedOnDark = Color(0xFFF0B4B8)
 

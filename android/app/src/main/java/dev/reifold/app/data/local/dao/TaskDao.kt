@@ -107,6 +107,17 @@ interface TaskDao {
     )
     suspend fun reopenInStatus(id: String, fallbackStatusId: String, at: Instant)
 
+    /**
+     * A status can be deleted after the work that sat in it has moved on. A
+     * finished task remembers the status it came from; when that status goes, the
+     * memory goes with it and the task reopens into the fallback the screen gives.
+     */
+    @Query(
+        "UPDATE tasks SET previousStatusId = NULL, updatedAt = :at " +
+            "WHERE previousStatusId = :statusId",
+    )
+    suspend fun forgetPreviousStatus(statusId: String, at: Instant)
+
     @Query("UPDATE tasks SET archivedAt = :at, updatedAt = :at WHERE id = :id")
     suspend fun archive(id: String, at: Instant)
 
