@@ -572,6 +572,24 @@ class BackupCodecTest {
     }
 
     @Test
+    fun aFinishedTaskKeepsTheStatusItRemembersWhenTheFileOpens() {
+        val original = fullBackup()
+        val finished = original.copy(
+            tasks = original.tasks.map {
+                it.copy(statusId = "done", completedAt = at, previousStatusId = "status")
+            },
+        )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(finished))
+
+        assertTrue(decoded is BackupDecode.Valid)
+        assertEquals(
+            "status",
+            (decoded as BackupDecode.Valid).data.tasks.single().previousStatusId,
+        )
+    }
+
+    @Test
     fun aProjectWithOnlyFinishedStatusesIsRefused() {
         val original = fullBackup()
         val broken = original.copy(

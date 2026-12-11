@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -196,5 +197,6 @@ class BackupRestoreTest {
             listOf("From the backup"),
             clean.taskDao().observeActive().first().map { it.title },
         )
+        assertNull(clean.taskDao().observeActive().first().single().previousStatusId)
     }
 }

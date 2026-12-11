@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +85,12 @@ fun WorkScreen(
         }
     } else {
         null
+    }
+    // A status failure belongs to the project whose dialog was open. Opening
+    // another project's statuses starts clean rather than showing the last one's
+    // refusal.
+    LaunchedEffect(statusesOf) {
+        if (statusesOf != null && statusFailure != null) viewModel.messageShown()
     }
     val editing = (state.projects + state.archived)
         .map { it.project }
