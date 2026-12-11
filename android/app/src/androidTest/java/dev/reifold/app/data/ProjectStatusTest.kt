@@ -171,16 +171,7 @@ class ProjectStatusTest {
         val statuses = projectRepository.observeStatuses(project.id).first()
         val backlog = statuses.single { it.name == "Backlog" }
         val done = statuses.single { it.category == StatusCategory.DONE }
-        val tasks = TaskRepository(
-            taskDao = database.taskDao(),
-            projectDao = database.projectDao(),
-            activity = ActivityRecorder(
-                activityDao = database.activityDao(),
-                transactor = RoomTransactor(database),
-                clock = clock,
-            ),
-            clock = clock,
-        )
+        val tasks = taskRepository()
         val task = tasks.createTask(project.id, backlog.id, "Write the brief")
         tasks.completeTask(task.id, done.id)
 
@@ -195,6 +186,50 @@ class ProjectStatusTest {
 
         val reopened = checkNotNull(database.taskDao().find(task.id))
         assertEquals(fallback.id, reopened.statusId)
+        assertNull(reopened.completedAt)
+    }
+
+    @Test
+    fun finishingFromAFinishedColumnKeepsTheOpenColumnItCameFrom() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val backlog = statuses.single { it.name == "Backlog" }
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        projectRepository.addStatus(project.id, "Shipped", StatusCategory.DONE)
+        val shipped = projectRepository.observeStatuses(project.id).first()
+            .single { it.name == "Shipped" }
+        val tasks = taskRepository()
+        val task = tasks.createTask(project.id, backlog.id, "Write the brief")
+
+        tasks.completeTask(task.id, done.id)
+        tasks.completeTask(task.id, shipped.id)
+
+        val finished = checkNotNull(database.taskDao().find(task.id))
+        assertEquals(shipped.id, finished.statusId)
+        assertEquals(backlog.id, finished.previousStatusId)
+    }
+
+    /**
+     * A finished column is never a place to reopen into, even when a database
+     * written by an older build remembers one.
+     */
+    @Test
+    fun reopeningIgnoresAFinishedColumnItRemembers() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val backlog = statuses.single { it.name == "Backlog" }
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        val tasks = taskRepository()
+        val task = tasks.createTask(project.id, backlog.id, "Write the brief")
+        tasks.completeTask(task.id, done.id)
+        database.taskDao().upsert(
+            checkNotNull(database.taskDao().find(task.id)).copy(previousStatusId = done.id),
+        )
+
+        tasks.reopenTask(task.id, done.id)
+
+        val reopened = checkNotNull(database.taskDao().find(task.id))
+        assertEquals(backlog.id, reopened.statusId)
         assertNull(reopened.completedAt)
     }
 
@@ -220,4 +255,15 @@ class ProjectStatusTest {
         assertNull(statuses.last().colour)
         assertEquals(statuses.lastIndex, statuses.last().sortOrder)
     }
+
+    private fun taskRepository() = TaskRepository(
+        taskDao = database.taskDao(),
+        projectDao = database.projectDao(),
+        activity = ActivityRecorder(
+            activityDao = database.activityDao(),
+            transactor = RoomTransactor(database),
+            clock = clock,
+        ),
+        clock = clock,
+    )
 }

@@ -89,6 +89,22 @@ class TaskFilterTest {
         )
     }
 
+    @Test
+    fun aConditionForADeletedColumnIsDroppedAndTheRestStay() {
+        val filter = TaskFilter(
+            statusIds = setOf("s1", "gone"),
+            priorities = setOf(Priority.HIGH),
+            due = DueFilter.TODAY,
+        )
+
+        val kept = filter.keepingStatuses(setOf("s1", "s2"))
+
+        assertEquals(setOf("s1"), kept.statusIds)
+        assertEquals(setOf(Priority.HIGH), kept.priorities)
+        assertEquals(DueFilter.TODAY, kept.due)
+        assertEquals(filter, filter.keepingStatuses(setOf("s1", "gone")))
+    }
+
     private fun task(
         statusId: String = "s1",
         priority: Priority = Priority.NONE,

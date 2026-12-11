@@ -101,8 +101,6 @@ class StatusDialogTest {
             }
         }
 
-        compose.onNodeWithText("This status cannot be deleted.")
-            .performScrollTo()
-            .assertIsDisplayed()
+        compose.onNodeWithText("This status cannot be deleted.").assertIsDisplayed()
     }
 }

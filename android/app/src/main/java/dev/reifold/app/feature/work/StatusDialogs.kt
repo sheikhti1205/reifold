@@ -62,29 +62,36 @@ fun StatusesDialog(
         title = { Text(stringResource(R.string.status_manager)) },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 420.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                Text(
-                    text = stringResource(R.string.status_manager_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = Spacing.sm),
-                )
+                // The refusal stays above the scrolling rows, so it is on screen
+                // even when the row that caused it is far down the list.
                 failure?.let {
                     MessageBanner(text = it, onDismiss = onDismissFailure)
                 }
-                statuses.forEachIndexed { index, status ->
-                    StatusRow(
-                        status = status,
-                        canMoveUp = index > 0,
-                        canMoveDown = index < statuses.lastIndex,
-                        onEdit = { onEdit(status) },
-                        onMove = { up -> onMove(status, up) },
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    Text(
+                        text = stringResource(R.string.status_manager_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = Spacing.sm),
                     )
+                    statuses.forEachIndexed { index, status ->
+                        StatusRow(
+                            status = status,
+                            canMoveUp = index > 0,
+                            canMoveDown = index < statuses.lastIndex,
+                            onEdit = { onEdit(status) },
+                            onMove = { up -> onMove(status, up) },
+                        )
+                    }
                 }
             }
         },

@@ -624,3 +624,41 @@ its refusal instead of carrying it to the next project.
 
 Deleting a status also asks for confirmation, because it changes the columns the
 whole project uses and cannot be undone.
+
+## 2026-12-12: A status delete is one decision, and an older store is repaired on open
+
+The status delete used to count tasks and read the siblings before opening its
+transaction, so two deletes racing each other could both see a spare column and
+remove the last one of a kind. The checks, the forgotten memory and the delete
+now share one transaction. Room serialises writers, so the second delete sees the
+first one applied and is refused.
+
+A database written by a build with that defect can already lack a column or hold
+a `previousStatusId` with no row behind it. I repaired it at startup instead of
+bumping the schema version: nothing about the tables changed, so a migration
+version would exist only to run this data pass, and an install already on the
+latest version would still need it. `StoreRepair` runs once per launch inside one
+transaction, adds only a missing open or finished column named To do or Done, and
+clears only a remembered id that names no status. Names, order, colours and
+values are left alone, and the pass writes nothing when the store is already
+sound.
+
+Finishing a task now requires a done column, and a task that moves from one
+finished column to another keeps the open column it came from. Reopening prefers
+that column, then the requested one, then the project's first open column; a
+finished column is never a target. An export reads every table inside one
+transaction, so a file cannot hold a task whose column was read at a different
+moment.
+
+A saved view filtered to a deleted column drops that condition when the board
+reads it, rather than rewriting stored configuration behind the person's back.
+The workspace view sheet does not offer status conditions, so only a file
+restored from an older build can put one there; that case still clears through
+Clear filter. The backup codec now also refuses a select property with fewer than
+two choices, which its editor cannot write, and a column position beyond
+1,000,000, which the repair step could overflow.
+
+A status refusal now carries the project that produced it, so it opens in that
+project's dialog and not the next one. The banner sits above the scrolling rows
+instead of inside them, so it stays on screen. The delete copy says that archived
+and trashed tasks keep a column in use, which is what the count actually does.

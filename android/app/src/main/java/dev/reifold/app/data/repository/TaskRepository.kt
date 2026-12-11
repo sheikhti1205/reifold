@@ -116,6 +116,11 @@ class TaskRepository(
     suspend fun completeTask(taskId: String, doneStatusId: String) {
         val task = requireTask(taskId)
         val status = requireStatus(task.projectId, doneStatusId)
+        require(status.category == StatusCategory.DONE) { "A task finishes in a done status" }
+        // Moving a finished task between finished columns keeps the column it
+        // came from open, so reopening cannot land in a column that finishes work.
+        val cameFromOpen = projectDao.findStatus(task.statusId)
+            ?.category != StatusCategory.DONE
         activity.record(
             type = ActivityEventType.COMPLETED,
             entityType = ActivityRecorder.ENTITY_TASK,
@@ -124,13 +129,32 @@ class TaskRepository(
             subject = task.title,
         ) {
             val position = nextPosition(task.projectId)
-            taskDao.completeInStatus(taskId, status.id, position, clock.instant())
+            taskDao.completeInStatus(
+                id = taskId,
+                statusId = status.id,
+                sortKey = position,
+                at = clock.instant(),
+                rememberPrevious = cameFromOpen,
+            )
         }
     }
 
+    /**
+     * Reopening lands in the status the task came from while that status still
+     * takes work. A remembered finished column is ignored, so a task never reopens
+     * into a column that would immediately mark it done again.
+     */
     suspend fun reopenTask(taskId: String, startStatusId: String) {
         val task = requireTask(taskId)
-        val status = requireStatus(task.projectId, startStatusId)
+        val statuses = projectDao.statuses(task.projectId)
+        val remembered = statuses
+            .firstOrNull { it.id == task.previousStatusId }
+            ?.takeIf { it.category != StatusCategory.DONE }
+        val chosen = statuses
+            .firstOrNull { it.id == startStatusId && it.category != StatusCategory.DONE }
+        val target = remembered ?: chosen
+            ?: statuses.firstOrNull { it.category != StatusCategory.DONE }
+            ?: throw IllegalStateException("The project has no status for new work")
         activity.record(
             type = ActivityEventType.REOPENED,
             entityType = ActivityRecorder.ENTITY_TASK,
@@ -138,7 +162,7 @@ class TaskRepository(
             workspaceId = task.workspaceId,
             subject = task.title,
         ) {
-            taskDao.reopenInStatus(taskId, status.id, clock.instant())
+            taskDao.reopenInStatus(taskId, target.id, clock.instant())
         }
     }
 

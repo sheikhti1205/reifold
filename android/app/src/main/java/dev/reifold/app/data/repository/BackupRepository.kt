@@ -18,22 +18,24 @@ class BackupRepository(
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
-    suspend fun snapshot(): BackupData = BackupData(
-        exportedAt = clock.instant(),
-        workspaces = backupDao.workspaces(),
-        folders = backupDao.folders(),
-        projects = backupDao.projects(),
-        statuses = backupDao.statuses(),
-        tasks = backupDao.tasks(),
-        checklistItems = backupDao.checklistItems(),
-        tags = backupDao.tags(),
-        taskTags = backupDao.taskTags(),
-        customFieldDefinitions = backupDao.customFieldDefinitions(),
-        customFieldValues = backupDao.customFieldValues(),
-        savedViews = backupDao.savedViews(),
-        activity = backupDao.activity(),
-        reminders = backupDao.reminders(),
-    )
+    suspend fun snapshot(): BackupData = transactor.inTransaction {
+        BackupData(
+            exportedAt = clock.instant(),
+            workspaces = backupDao.workspaces(),
+            folders = backupDao.folders(),
+            projects = backupDao.projects(),
+            statuses = backupDao.statuses(),
+            tasks = backupDao.tasks(),
+            checklistItems = backupDao.checklistItems(),
+            tags = backupDao.tags(),
+            taskTags = backupDao.taskTags(),
+            customFieldDefinitions = backupDao.customFieldDefinitions(),
+            customFieldValues = backupDao.customFieldValues(),
+            savedViews = backupDao.savedViews(),
+            activity = backupDao.activity(),
+            reminders = backupDao.reminders(),
+        )
+    }
 
     suspend fun replaceWith(data: BackupData) {
         transactor.inTransaction {

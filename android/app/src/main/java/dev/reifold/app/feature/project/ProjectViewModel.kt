@@ -155,7 +155,9 @@ class ProjectViewModel(
         val names = statusList.associate { it.id to it.name }
         val view = viewList.firstOrNull { it.isDefault } ?: viewList.firstOrNull()
         val config = view?.let { ViewConfigCodec.decode(it.configJson) } ?: ViewConfig()
-        val filter = config.filter
+        // A status can be deleted after a view was filtered to it. The view keeps
+        // its other conditions and stops naming a column the board no longer has.
+        val filter = config.filter.keepingStatuses(names.keys)
         val today = LocalDate.now()
         val allRows = tasks.map { task ->
             TaskRow(task = task, statusName = names[task.statusId].orEmpty())
@@ -246,8 +248,9 @@ class ProjectViewModel(
                         ?: throw IllegalStateException("The project has no done status")
                     taskRepository.completeTask(task.id, done.id)
                 } else {
-                    val fallback = statusList.firstOrNull { it.category == StatusCategory.NOT_STARTED }
-                        ?: statusList.first()
+                    val fallback = statusList
+                        .firstOrNull { it.category != StatusCategory.DONE }
+                        ?: throw IllegalStateException("The project has no status for new work")
                     taskRepository.reopenTask(task.id, fallback.id)
                 }
             } catch (error: CancellationException) {

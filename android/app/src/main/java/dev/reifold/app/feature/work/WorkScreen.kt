@@ -68,15 +68,16 @@ fun WorkScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.message.collectAsStateWithLifecycle()
+    val statusProject by viewModel.statusProject.collectAsStateWithLifecycle()
     var creating by rememberSaveable { mutableStateOf(false) }
     var creatingFolder by rememberSaveable { mutableStateOf(false) }
     var renamingFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var deletingFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     var statusesOf by rememberSaveable { mutableStateOf<String?>(null) }
-    // Status failures belong inside the statuses dialog, which covers the screen's
-    // own banner while it is open.
-    val statusFailure = if (statusesOf != null) {
+    // Status failures belong inside the dialog of the project that produced them,
+    // which covers the screen's own banner while it is open.
+    val statusFailure = if (statusesOf != null && statusProject == statusesOf) {
         message?.takeIf { it.isStatusFailure }
     } else {
         null
@@ -259,7 +260,7 @@ fun WorkScreen(
                     if (statusFailure != null) viewModel.messageShown()
                 },
                 onEdit = { editingStatusId = it.id },
-                onMove = { status, up -> viewModel.moveStatus(status.id, up) },
+                onMove = { status, up -> viewModel.moveStatus(statusProjectId, status.id, up) },
                 onAdd = { addingStatus = true },
             )
         }
@@ -272,7 +273,7 @@ fun WorkScreen(
                 onDismiss = { editingStatusId = null },
                 onSave = { name, colour, _ ->
                     editingStatusId = null
-                    viewModel.updateStatus(editingStatus.id, name, colour)
+                    viewModel.updateStatus(statusProjectId, editingStatus.id, name, colour)
                 },
                 onDelete = {
                     editingStatusId = null
@@ -292,7 +293,7 @@ fun WorkScreen(
                 onDismiss = { confirmingStatusDeleteId = null },
                 onConfirm = {
                     confirmingStatusDeleteId = null
-                    viewModel.deleteStatus(confirmingStatusDelete.id)
+                    viewModel.deleteStatus(statusProjectId, confirmingStatusDelete.id)
                 },
             )
         }

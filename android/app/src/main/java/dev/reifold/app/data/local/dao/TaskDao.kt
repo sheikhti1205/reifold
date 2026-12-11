@@ -98,14 +98,25 @@ interface TaskDao {
     @Upsert
     suspend fun upsert(task: TaskEntity)
 
-    @Query("UPDATE tasks SET previousStatusId = statusId, statusId = :statusId, completedAt = :at, sortKey = :sortKey, updatedAt = :at WHERE id = :id")
-    suspend fun completeInStatus(id: String, statusId: String, sortKey: Double, at: Instant)
+    @Query(
+        "UPDATE tasks SET previousStatusId = " +
+            "CASE WHEN :rememberPrevious THEN statusId ELSE previousStatusId END, " +
+            "statusId = :statusId, completedAt = :at, sortKey = :sortKey, updatedAt = :at " +
+            "WHERE id = :id",
+    )
+    suspend fun completeInStatus(
+        id: String,
+        statusId: String,
+        sortKey: Double,
+        at: Instant,
+        rememberPrevious: Boolean,
+    )
 
     @Query(
-        "UPDATE tasks SET statusId = COALESCE(previousStatusId, :fallbackStatusId), " +
-            "previousStatusId = NULL, completedAt = NULL, updatedAt = :at WHERE id = :id",
+        "UPDATE tasks SET statusId = :statusId, previousStatusId = NULL, " +
+            "completedAt = NULL, updatedAt = :at WHERE id = :id",
     )
-    suspend fun reopenInStatus(id: String, fallbackStatusId: String, at: Instant)
+    suspend fun reopenInStatus(id: String, statusId: String, at: Instant)
 
     /**
      * A status can be deleted after the work that sat in it has moved on. A
@@ -117,6 +128,18 @@ interface TaskDao {
             "WHERE previousStatusId = :statusId",
     )
     suspend fun forgetPreviousStatus(statusId: String, at: Instant)
+
+    /**
+     * A database written by a build that could delete a status can still hold a
+     * memory of it. Nothing in the current screens can produce that state, but an
+     * upgrade must not carry it forward.
+     */
+    @Query(
+        "UPDATE tasks SET previousStatusId = NULL, updatedAt = :at " +
+            "WHERE previousStatusId IS NOT NULL " +
+            "AND previousStatusId NOT IN (SELECT id FROM project_statuses)",
+    )
+    suspend fun forgetDanglingPreviousStatuses(at: Instant)
 
     @Query("UPDATE tasks SET archivedAt = :at, updatedAt = :at WHERE id = :id")
     suspend fun archive(id: String, at: Instant)

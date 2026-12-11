@@ -4,6 +4,7 @@ import android.content.Context
 import dev.reifold.app.R
 import dev.reifold.app.core.model.DefaultStatus
 import dev.reifold.app.core.model.StatusCategory
+import dev.reifold.app.data.StoreRepair
 import dev.reifold.app.data.local.ReiFoldDatabase
 import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.repository.ActivityRecorder
@@ -38,6 +39,12 @@ class AppContainer(context: Context) {
     private val transactor = RoomTransactor(database)
     private val activityRecorder = ActivityRecorder(
         activityDao = database.activityDao(),
+        transactor = transactor,
+    )
+
+    private val storeRepair = StoreRepair(
+        projectDao = database.projectDao(),
+        taskDao = database.taskDao(),
         transactor = transactor,
     )
 
@@ -109,6 +116,10 @@ class AppContainer(context: Context) {
     fun start() {
         scope.launch {
             workspaceRepository.ensurePersonalWorkspace()
+            storeRepair.repair(
+                openName = applicationContext.getString(R.string.status_todo),
+                doneName = applicationContext.getString(R.string.status_done),
+            )
             reminderRepository.reschedulePending()
         }
     }

@@ -532,6 +532,29 @@ class BackupCodecTest {
     }
 
     @Test
+    fun aSelectWithFewerThanTwoChoicesIsRefused() {
+        val broken = withCustomField(
+            type = CustomFieldType.SINGLE_SELECT,
+            value = value(text = "Low"),
+            options = listOf("Low"),
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun aStatusPositionTooExtremeToRepairIsRefused() {
+        val original = fullBackup()
+        val broken = original.copy(
+            statuses = original.statuses.map {
+                if (it.id == "done") it.copy(sortOrder = Int.MAX_VALUE) else it
+            },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
     fun propertyNamesThatDifferOnlyBySpaceAreRefused() {
         val original = fullBackup()
         val first = definition(CustomFieldType.TEXT, "Effort")

@@ -51,6 +51,9 @@ interface ProjectDao {
     @Query("SELECT * FROM projects WHERE id = :id")
     suspend fun find(id: String): ProjectEntity?
 
+    @Query("SELECT * FROM projects ORDER BY id")
+    suspend fun all(): List<ProjectEntity>
+
     @Query("SELECT COALESCE(MAX(sortKey), 0.0) FROM projects")
     suspend fun maxSortKey(): Double
 

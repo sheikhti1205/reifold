@@ -177,25 +177,28 @@ class ProjectRepository(
      * no memory of it, so reopening it lands in the fallback the screen gives.
      */
     suspend fun deleteStatus(statusId: String) {
-        val status = requireStatus(statusId)
-        if (taskDao.countForStatus(statusId) > 0) {
-            throw IllegalStateException("Move the tasks in this status before deleting it")
-        }
-        val siblings = projectDao.statuses(status.projectId)
-        check(siblings.size > 1) {
-            "A project keeps at least one status"
-        }
-        check(
-            siblings.any { it.id != statusId && it.category != StatusCategory.DONE },
-        ) {
-            "A project keeps a status for new work"
-        }
-        check(
-            siblings.any { it.id != statusId && it.category == StatusCategory.DONE },
-        ) {
-            "A project keeps a status for finished work"
-        }
+        // The checks and the writes share one transaction, so two deletes cannot
+        // each pass against the same siblings and remove the last column of a
+        // kind between them.
         transactor.inTransaction {
+            val status = requireStatus(statusId)
+            if (taskDao.countForStatus(statusId) > 0) {
+                throw IllegalStateException("Move the tasks in this status before deleting it")
+            }
+            val siblings = projectDao.statuses(status.projectId)
+            check(siblings.size > 1) {
+                "A project keeps at least one status"
+            }
+            check(
+                siblings.any { it.id != statusId && it.category != StatusCategory.DONE },
+            ) {
+                "A project keeps a status for new work"
+            }
+            check(
+                siblings.any { it.id != statusId && it.category == StatusCategory.DONE },
+            ) {
+                "A project keeps a status for finished work"
+            }
             taskDao.forgetPreviousStatus(statusId, clock.instant())
             projectDao.deleteStatus(statusId)
         }

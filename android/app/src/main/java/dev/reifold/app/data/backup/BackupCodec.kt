@@ -44,6 +44,9 @@ object BackupCodec {
     const val FORMAT = "reifold.backup"
     const val VERSION = 4
 
+    /** Far beyond any board the screens can build, and low enough to add safely. */
+    private const val MAX_STATUS_POSITION = 1_000_000
+
     fun encode(data: BackupData): String = JSONObject()
         .put("format", FORMAT)
         .put("version", VERSION)
@@ -219,6 +222,12 @@ object BackupCodec {
         if (data.statuses.any { it.projectId !in projectIds }) {
             return BackupProblem.BrokenReferences
         }
+        // Positions are written by the store one step at a time. A file that
+        // names an extreme one would make the repair below wrap, so it is refused
+        // rather than placed at the opposite end of the board.
+        if (data.statuses.any { it.sortOrder !in -MAX_STATUS_POSITION..MAX_STATUS_POSITION }) {
+            return BackupProblem.BrokenReferences
+        }
         // A project always opens with a status, the screen offers new work only
         // while one that can take it exists, and completion needs one that can
         // finish it. A project missing either kind draws a control that cannot
@@ -331,6 +340,17 @@ object BackupCodec {
                     CustomFieldScope.PROJECT -> definition.scopeId !in projectIds
                     CustomFieldScope.WORKSPACE -> definition.scopeId !in workspaceIds
                 }
+            }
+        ) {
+            return BackupProblem.BrokenReferences
+        }
+        // A select always offers at least the two choices its editor writes, even
+        // when no task holds a value yet; otherwise its field could only say
+        // "None" and the property could never be set again.
+        if (data.customFieldDefinitions.any { definition ->
+                (definition.type == CustomFieldType.SINGLE_SELECT ||
+                    definition.type == CustomFieldType.MULTI_SELECT) &&
+                    CustomFieldOptions.decode(definition).size < 2
             }
         ) {
             return BackupProblem.BrokenReferences

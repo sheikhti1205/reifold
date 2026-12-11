@@ -28,6 +28,18 @@ data class TaskFilter(
             (if (due != DueFilter.ANY) 1 else 0)
 
     /**
+     * Drops a status condition that names a column the project no longer has, so
+     * a saved view can outlive the deletion of a column it was filtered to and
+     * keeps the conditions that still mean something.
+     */
+    fun keepingStatuses(valid: Set<String>): TaskFilter =
+        if (statusIds.all { it in valid }) {
+            this
+        } else {
+            copy(statusIds = statusIds.filter { it in valid }.toSet())
+        }
+
+    /**
      * Overdue means late and unfinished, so a finished task cannot be overdue.
      * The other deadlines describe a date and do not look at completion.
      */

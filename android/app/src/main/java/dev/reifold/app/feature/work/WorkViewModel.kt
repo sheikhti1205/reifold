@@ -64,8 +64,12 @@ class WorkViewModel(
     }
 
     private val messages = MutableStateFlow<Message?>(null)
+    private val statusFailureProject = MutableStateFlow<String?>(null)
 
     val message: StateFlow<Message?> = messages.asStateFlow()
+
+    /** The project whose dialog produced a status failure, or null. */
+    val statusProject: StateFlow<String?> = statusFailureProject.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<UiState> = workspaceRepository.observePersonalWorkspace()
@@ -216,20 +220,25 @@ class WorkViewModel(
     fun statuses(projectId: String): Flow<List<ProjectStatusEntity>> =
         projectRepository.observeStatuses(projectId)
 
-    fun updateStatus(statusId: String, name: String, colour: ProjectColour?) = statusChange {
-        projectRepository.updateStatus(statusId, name, colour)
-    }
+    fun updateStatus(projectId: String, statusId: String, name: String, colour: ProjectColour?) =
+        statusChange(projectId) {
+            projectRepository.updateStatus(statusId, name, colour)
+        }
 
-    fun moveStatus(statusId: String, up: Boolean) = statusChange {
+    fun moveStatus(projectId: String, statusId: String, up: Boolean) = statusChange(projectId) {
         projectRepository.moveStatus(statusId, up)
     }
 
-    fun addStatus(projectId: String, name: String, category: StatusCategory, colour: ProjectColour?) =
-        statusChange {
-            projectRepository.addStatus(projectId, name, category, colour)
-        }
+    fun addStatus(
+        projectId: String,
+        name: String,
+        category: StatusCategory,
+        colour: ProjectColour?,
+    ) = statusChange(projectId) {
+        projectRepository.addStatus(projectId, name, category, colour)
+    }
 
-    fun deleteStatus(statusId: String) {
+    fun deleteStatus(projectId: String, statusId: String) {
         viewModelScope.launch {
             try {
                 projectRepository.deleteStatus(statusId)
@@ -237,11 +246,12 @@ class WorkViewModel(
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.StatusDeleteFailed
+                statusFailureProject.value = projectId
             }
         }
     }
 
-    private fun statusChange(block: suspend () -> Unit) {
+    private fun statusChange(projectId: String, block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 block()
@@ -249,12 +259,14 @@ class WorkViewModel(
                 throw error
             } catch (error: Exception) {
                 messages.value = Message.StatusFailed
+                statusFailureProject.value = projectId
             }
         }
     }
 
     fun messageShown() {
         messages.value = null
+        statusFailureProject.value = null
     }
 
     companion object {
