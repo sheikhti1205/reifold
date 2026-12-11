@@ -247,6 +247,69 @@ class BackupCodecTest {
     }
 
     @Test
+    fun twoTagsWithOneNameAreRefused() {
+        val original = fullBackup()
+        val second = original.tags.first().copy(id = "tag-2", name = "writing")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(tags = original.tags + second)),
+        )
+    }
+
+    @Test
+    fun repeatedTagIdIsRefused() {
+        val original = fullBackup()
+        val second = original.tags.first().copy(name = "Editing")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(tags = original.tags + second)),
+        )
+    }
+
+    @Test
+    fun repeatedChecklistItemIdIsRefused() {
+        val original = fullBackup()
+        val second = original.checklistItems.first().copy(title = "Show the total")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(checklistItems = original.checklistItems + second)),
+        )
+    }
+
+    @Test
+    fun viewOfAnotherWorkspacesProjectIsRefused() {
+        val original = fullBackup()
+        val otherWorkspace = original.workspaces.first()
+            .copy(id = "other", name = "Other", kind = WorkspaceKind.TEAM)
+        val broken = original.copy(
+            workspaces = original.workspaces + otherWorkspace,
+            savedViews = original.savedViews.map { it.copy(workspaceId = "other") },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun fileWithoutAPersonalWorkspaceIsRefused() {
+        val original = fullBackup()
+        val team = original.workspaces.first().copy(kind = WorkspaceKind.TEAM)
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(workspaces = listOf(team))),
+        )
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(
+                original.copy(workspaces = original.workspaces + original.workspaces.first().copy(id = "second")),
+            ),
+        )
+    }
+
+    @Test
     fun fileThatIsNotABackupIsRefused() {
         assertEquals(
             BackupDecode.Invalid(BackupProblem.NotABackup),

@@ -510,15 +510,39 @@ def focus_order_problems():
             holder = parents.get(holder)
         groups.setdefault(id(holder), []).append((label, bounds))
     problems = []
+    compared = 0
     for controls in groups.values():
         for (first, a), (second, b) in zip(controls, controls[1:]):
+            compared += 1
             same_band = a[1] < b[3] and b[1] < a[3]
             if same_band:
                 if b[0] < a[0] - 4:
                     problems.append((first, second))
             elif b[1] < a[1] - 4:
                 problems.append((first, second))
-    return problems
+    return problems, compared
+
+
+def check_controls(message, minimum=3):
+    """A screen names its controls and reads them in the order it draws them.
+
+    A screen with a navigation bar always offers several controls in one
+    container; a pushed screen may lay each control in its own container, so it
+    only has to prove that one pair was actually compared rather than passing
+    because nothing was.
+    """
+    missing = unlabelled_controls()
+    if missing:
+        capture_failure(f"unlabelled controls on {message}")
+        raise SystemExit(f"{message} has controls with no name: {sorted(set(missing))}")
+    out_of_order, compared = focus_order_problems()
+    if compared < minimum:
+        capture_failure(f"the reading order on {message}")
+        raise SystemExit(f"{message} offered only {compared} pairs of controls to read in order")
+    if out_of_order:
+        capture_failure(f"focus order on {message}")
+        first, second = out_of_order[0]
+        raise SystemExit(f"{message} reads {second!r} before {first!r}, out of order on the screen")
 
 
 def screenshot(name):
@@ -630,6 +654,20 @@ def leave_project():
     if find(dump_settled(), "Add task") is not None:
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(1)
+
+
+def process_id():
+    """The app's process id, or empty when it is not running.
+
+    pidof exits non-zero when nothing matches, and for this check that is an
+    answer rather than a failure.
+    """
+    result = subprocess.run(
+        ["adb", "shell", "pidof", PACKAGE],
+        capture_output=True,
+        text=True,
+    )
+    return result.stdout.strip()
 
 
 def launch():
@@ -832,6 +870,7 @@ def main():
     expect("Backlog", "the task's status")
     expect("Due", "the task's due date")
     screenshot("09-project-task")
+    check_controls("the project screen", minimum=1)
 
     tap_text("Filter")
     expect("Filter tasks", "the filter sheet")
@@ -899,7 +938,8 @@ def main():
     expect("Backlog", "the list layout")
 
     # Android can take the process away while a person is typing. The sheet they
-    # were in and the words they had entered have to come back together.
+    # were in and the words they had entered have to come back together, and the
+    # process really has to go, because a resume would prove nothing.
     tap_desc("View options")
     expect("View options", "the view options sheet before a process death")
     tap_text("New view")
@@ -914,17 +954,34 @@ def main():
     time.sleep(0.5)
     adb("shell", "input", "text", "Draft%sview")
     time.sleep(0.5)
+
+    before = process_id()
+    if not before:
+        capture_failure("the app before the process death")
+        raise SystemExit("the app was not running before the process death")
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
-    time.sleep(1)
-    adb("shell", "am", "kill", PACKAGE)
-    time.sleep(1)
+    time.sleep(2)
+    for _ in range(3):
+        adb("shell", "am", "kill", PACKAGE)
+        time.sleep(1)
+        if not process_id():
+            break
+    if process_id():
+        capture_failure("the process that would not die")
+        raise SystemExit("could not take the app's process away for this check")
     launch()
+    if process_id() == before:
+        capture_failure("the process after the relaunch")
+        raise SystemExit("the app came back in the same process, so nothing was restored")
     expect("Draft view", "the typed view name after the process died", attempts=5)
     screenshot("12e-restored-view-dialog")
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(0.5)
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(0.5)
+    # The restore can leave the dialog, the keyboard and the sheet open in any
+    # order, so back out until a destination is readable again.
+    for _ in range(5):
+        if find(dump_settled(), "My Tasks") is not None:
+            break
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(1)
     print("ok: a typed view name came back after the process died", flush=True)
 
     tap_navigation("My Tasks")
@@ -1010,6 +1067,7 @@ def main():
     expect_revealed("Archive task", "the task's archive action")
     scroll_to_top()
     screenshot("15-task-detail")
+    check_controls("the task screen", minimum=1)
 
     reveal("Start date")
     tap_text("Start date")
@@ -1291,17 +1349,7 @@ def main():
     for label in ("Home", "Work", "My Tasks", "Inbox", "You"):
         tap_navigation(label)
         time.sleep(0.4)
-        missing = unlabelled_controls()
-        if missing:
-            capture_failure(f"unlabelled controls on {label}")
-            raise SystemExit(f"{label} has controls with no name: {sorted(set(missing))}")
-        out_of_order = focus_order_problems()
-        if out_of_order:
-            capture_failure(f"focus order on {label}")
-            first, second = out_of_order[0]
-            raise SystemExit(
-                f"{label} reads {second!r} before {first!r}, out of order on the screen"
-            )
+        check_controls(label)
     print("ok: every destination names its controls and reads them in order", flush=True)
 
     # The narrowest phone the product supports is 360 dp wide. Each destination is

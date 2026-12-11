@@ -241,48 +241,53 @@ fun ViewOptionsSheet(
                 }
             }
         }
+    }
 
-        when (naming) {
-            Naming.New -> NameDialog(
-                title = stringResource(R.string.view_new_title),
-                label = stringResource(R.string.view_name_label),
-                confirmLabel = stringResource(R.string.action_save),
-                maxLength = VIEW_NAME_LIMIT,
-                onDismiss = { naming = null },
-                onConfirm = { name ->
-                    naming = null
-                    onCreateView(name)
-                },
-            )
+    /*
+     * The name and delete dialogs sit beside the sheet rather than inside its
+     * content, so the field they hold is part of the screen's own saved state.
+     * A process death in the middle of typing then returns the words.
+     */
+    when (naming) {
+        Naming.New -> NameDialog(
+            title = stringResource(R.string.view_new_title),
+            label = stringResource(R.string.view_name_label),
+            confirmLabel = stringResource(R.string.action_save),
+            maxLength = VIEW_NAME_LIMIT,
+            onDismiss = { naming = null },
+            onConfirm = { name ->
+                naming = null
+                onCreateView(name)
+            },
+        )
 
-            Naming.Rename -> NameDialog(
-                title = stringResource(R.string.view_rename_title),
-                label = stringResource(R.string.view_name_label),
-                confirmLabel = stringResource(R.string.action_save),
-                maxLength = VIEW_NAME_LIMIT,
-                initialValue = currentName,
-                onDismiss = { naming = null },
-                onConfirm = { name ->
-                    naming = null
-                    onRenameView(name)
-                },
-            )
+        Naming.Rename -> NameDialog(
+            title = stringResource(R.string.view_rename_title),
+            label = stringResource(R.string.view_name_label),
+            confirmLabel = stringResource(R.string.action_save),
+            maxLength = VIEW_NAME_LIMIT,
+            initialValue = currentName,
+            onDismiss = { naming = null },
+            onConfirm = { name ->
+                naming = null
+                onRenameView(name)
+            },
+        )
 
-            null -> Unit
-        }
+        null -> Unit
+    }
 
-        if (confirmingDelete) {
-            ConfirmDialog(
-                title = stringResource(R.string.view_delete_title),
-                body = stringResource(R.string.view_delete_body),
-                confirmLabel = stringResource(R.string.view_delete),
-                onDismiss = { confirmingDelete = false },
-                onConfirm = {
-                    confirmingDelete = false
-                    onDeleteView()
-                },
-            )
-        }
+    if (confirmingDelete) {
+        ConfirmDialog(
+            title = stringResource(R.string.view_delete_title),
+            body = stringResource(R.string.view_delete_body),
+            confirmLabel = stringResource(R.string.view_delete),
+            onDismiss = { confirmingDelete = false },
+            onConfirm = {
+                confirmingDelete = false
+                onDeleteView()
+            },
+        )
     }
 }
 

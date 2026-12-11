@@ -24,7 +24,6 @@ import dev.reifold.app.data.local.entity.WorkspaceEntity
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -123,7 +122,11 @@ object BackupCodec {
      * applied.
      */
     fun validate(data: BackupData): BackupProblem? {
-        if (data.workspaces.isEmpty()) return BackupProblem.BrokenReferences
+        // The local build has one personal workspace and every screen reads it. A
+        // file with none, or with two, would leave the app with nothing to draw.
+        if (data.workspaces.count { it.kind == WorkspaceKind.PERSONAL } != 1) {
+            return BackupProblem.BrokenReferences
+        }
 
         val workspaceIds = data.workspaces.map { it.id }
         val folderIds = data.folders.map { it.id }
@@ -143,8 +146,8 @@ object BackupCodec {
         }
         // The folder table keeps one name per workspace, ignoring case, so a file
         // that repeats one would fail halfway through the restore.
-        val folderNames = data.folders.map { it.workspaceId to it.name.lowercase(Locale.ROOT) }
-        if (folderNames.size != folderNames.toSet().size) {
+        val folderNames = data.folders.map { it.workspaceId to it.name.foldedForIndex() }
+        if (folderNames.duplicatePairs()) {
             return BackupProblem.BrokenReferences
         }
         if (data.projects.any { it.folderId != null && it.folderId !in folderIds }) {
@@ -181,18 +184,42 @@ object BackupCodec {
         if (data.tasks.any { it.previousStatusId != null && statusById[it.previousStatusId] == null }) {
             return BackupProblem.BrokenReferences
         }
-        if (data.checklistItems.any { it.taskId !in taskIds }) {
+        if (data.tasks.any { task ->
+                task.previousStatusId?.let { statusById[it]?.projectId != task.projectId } == true
+            }
+        ) {
             return BackupProblem.BrokenReferences
         }
-        if (data.tags.any { it.workspaceId !in workspaceIds }) {
+        if (data.checklistItems.map { it.id }.duplicates() ||
+            data.checklistItems.any { it.taskId !in taskIds }
+        ) {
             return BackupProblem.BrokenReferences
         }
-        if (data.taskTags.any { it.taskId !in taskIds || it.tagId !in tagIds }) {
+        // A tag carries a name once per workspace, ignoring case, and every link
+        // names a task and a tag that are in the file.
+        if (tagIds.duplicates() ||
+            data.tags.map { it.workspaceId to it.name.foldedForIndex() }.duplicatePairs() ||
+            data.tags.any { it.workspaceId !in workspaceIds }
+        ) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.taskTags.any { it.taskId !in taskIds || it.tagId !in tagIds } ||
+            data.taskTags.map { it.taskId to it.tagId }.duplicatePairs()
+        ) {
             return BackupProblem.BrokenReferences
         }
         if (data.savedViews.any {
                 it.workspaceId !in workspaceIds ||
                     (it.projectId != null && it.projectId !in projectIds)
+            }
+        ) {
+            return BackupProblem.BrokenReferences
+        }
+        // A view that describes a project's list belongs to that project's own
+        // workspace; the screen reads it through the project.
+        val projectWorkspace = data.projects.associate { it.id to it.workspaceId }
+        if (data.savedViews.any { view ->
+                view.projectId?.let { projectWorkspace[it] != view.workspaceId } == true
             }
         ) {
             return BackupProblem.BrokenReferences
@@ -230,11 +257,14 @@ object BackupCodec {
         val definitionById = data.customFieldDefinitions.associateBy { it.id }
         if (data.customFieldValues.any { value ->
                 val definition = definitionById[value.fieldDefinitionId]
-                value.taskId !in taskIds ||
-                    definition == null ||
-                    (definition.scopeType == CustomFieldScope.PROJECT &&
-                        definition.scopeId != taskById[value.taskId]?.projectId) ||
-                    value.typedColumns() != 1
+                val task = taskById[value.taskId]
+                definition == null ||
+                    task == null ||
+                    value.typedColumns() != 1 ||
+                    when (definition.scopeType) {
+                        CustomFieldScope.PROJECT -> definition.scopeId != task.projectId
+                        CustomFieldScope.WORKSPACE -> definition.scopeId != task.workspaceId
+                    }
             }
         ) {
             return BackupProblem.BrokenReferences
@@ -254,6 +284,16 @@ object BackupCodec {
     private fun List<String>.duplicates(): Boolean = size != toSet().size
 
     private fun List<Pair<String, String>>.duplicatePairs(): Boolean = size != toSet().size
+
+    /**
+     * The case folding SQLite's NOCASE applies, which is only A to Z. Folding the
+     * whole Unicode range would refuse a pair the database itself accepts.
+     */
+    private fun String.foldedForIndex(): String = buildString(length) {
+        for (character in this@foldedForIndex) {
+            append(if (character in 'A'..'Z') character + ('a' - 'A') else character)
+        }
+    }
 
     private fun workspaceJson(item: WorkspaceEntity) = JSONObject()
         .put("id", item.id)
