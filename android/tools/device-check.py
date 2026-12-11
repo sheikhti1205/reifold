@@ -1174,16 +1174,17 @@ def main():
     expect("Write the brief", "the task at 360 dp")
     screenshot("25c-narrow-my-tasks")
     tap_navigation("You")
-    expect_revealed("PROFILE", "You at 360 dp")
+    # The screen keeps the place it was left at, and the backup report was read at
+    # its bottom, so it is read from its first section instead.
+    scroll_to_top()
+    expect("PROFILE", "You at 360 dp")
     screenshot("25d-narrow-you")
     adb("shell", "wm", "size", "reset")
     time.sleep(1.5)
 
-    # The screen keeps the place it was read at while the window changes width,
-    # so it is read from its first section again.
-    scroll_to_top()
     tap_navigation("You")
-    expect_revealed("PROFILE", "the You screen's profile section")
+    scroll_to_top()
+    expect("PROFILE", "the You screen's profile section")
     expect("Personal", "the workspace name in the profile")
     reveal("One task, every view")
     expect("One task, every view", "the help list")
