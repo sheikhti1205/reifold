@@ -200,3 +200,15 @@ the browser prototype.
   from its row. A status holding tasks cannot be deleted, and the last one stays.
 - Opening a task no longer closes the app. The task's own view model store is
   given the application it reads, so the task screen opens on every window size.
+- Android can take the process away while a view is being named or sorted. The
+  view options sheet keeps its draft sort, grouping and properties, and the name
+  dialog sits in the screen's own saved state, so the sheet and the typed words
+  return together. The walkthrough kills the process for real and reads a new pid
+  before it counts the words as restored.
+- A naming dialog puts its keyboard away when it closes, so the keyboard cannot
+  sit over the screen underneath and take the next tap.
+- Restoring a backup refuses the states the database would refuse: duplicate tag
+  names or ids, duplicate checklist ids or tag links, a missing or second personal
+  workspace, a saved view tied to another workspace's project, a previous status
+  from another project, and a custom field from another workspace. A refused file
+  leaves the existing data untouched.
