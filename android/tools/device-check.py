@@ -817,7 +817,9 @@ def main():
         adb("shell", "input", "keyevent", "KEYCODE_BACK")
         time.sleep(0.5)
     tap_text("Save")
-    expect("Sprint", "the new view became the list's view")
+    # The module heading draws the saved name in capitals, like every other
+    # heading on the screen.
+    expect("SPRINT", "the new view became the list's view")
     screenshot("13d-my-tasks-view")
 
     tap_navigation("Home")
@@ -863,6 +865,10 @@ def main():
 
     # The gate says a new install receives a reminder, so one is set for the next
     # minute and the app is left in the background until the system posts it.
+    # The emulator's default 12-hour picker asks for an hour and a half of the
+    # day; the walkthrough enters a 24-hour clock, so the setting is switched for
+    # the time picker and put back once it closes.
+    adb("shell", "settings", "put", "system", "time_12_24", "24")
     reveal("Reminder")
     tap_text("Reminder")
     time.sleep(1.5)
@@ -877,9 +883,15 @@ def main():
     expect("Set a time", "the reminder time picker")
     remind_hour, remind_minute = reminder_clock()
     set_reminder_time(remind_hour, remind_minute)
+    adb("shell", "settings", "put", "system", "time_12_24", "12")
     time.sleep(1)
     screenshot("15c-reminder-set")
-    if find(dump_settled(), f"{remind_hour:02d}:{remind_minute:02d}") is None:
+    # The row draws the device locale's short time, which is a 12-hour clock
+    # here, while the reminder itself is kept at the minute that was entered.
+    half_day = "AM" if remind_hour < 12 else "PM"
+    shown_hour = remind_hour % 12 or 12
+    shown_time = f"{shown_hour}:{remind_minute:02d} {half_day}"
+    if find(dump_settled(), shown_time) is None:
         capture_failure("the reminder row")
         raise SystemExit("the reminder was not kept on the task")
     print(f"ok: a reminder was set for {remind_hour:02d}:{remind_minute:02d}", flush=True)
