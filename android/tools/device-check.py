@@ -274,8 +274,10 @@ def tap_navigation(label):
     """Tap the bottom navigation item, not a heading with the same text.
 
     A cold emulator can drop an injected tap while the system is busy, so the tap
-    is repeated until the destination reports itself selected.
+    is repeated until the destination reports itself selected. A dialog that just
+    closed can leave the keyboard over the bar, so it is put away first.
     """
+    hide_keyboard()
     for _ in range(3):
         tree = dump_settled()
         candidates = [node for node in matches(tree, label) if centre(node)]
@@ -322,6 +324,7 @@ def rail_labels(tree):
 
 def tap_rail(label):
     """Tap a destination in the rail that a wide window puts on the left edge."""
+    hide_keyboard()
     for _ in range(3):
         tree = dump_settled()
         candidates = [
@@ -590,6 +593,13 @@ def resumed_activity():
 
 def keyboard_shown():
     return "mInputShown=true" in adb("shell", "dumpsys", "input_method")
+
+
+def hide_keyboard():
+    """Put the keyboard away so it cannot sit over a bar that is about to be tapped."""
+    if keyboard_shown():
+        adb("shell", "input", "keyevent", "KEYCODE_BACK")
+        time.sleep(0.8)
 
 
 def tap_node(node):

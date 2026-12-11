@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import dev.reifold.app.R
 
@@ -30,9 +31,18 @@ fun NameDialog(
     initialValue: String = "",
 ) {
     var value by rememberSaveable { mutableStateOf(initialValue) }
+    val keyboard = LocalSoftwareKeyboardController.current
 
+    /*
+     * The keyboard belongs to this dialog. Hiding it as the dialog goes away keeps
+     * it from sitting over the screen underneath, where the next tap would land on
+     * the keyboard instead of the control the person aimed at.
+     */
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            keyboard?.hide()
+            onDismiss()
+        },
         title = { Text(title) },
         text = {
             OutlinedTextField(
@@ -45,14 +55,22 @@ fun NameDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onConfirm(value) },
+                onClick = {
+                    keyboard?.hide()
+                    onConfirm(value)
+                },
                 enabled = value.isNotBlank(),
             ) {
                 Text(confirmLabel)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = {
+                    keyboard?.hide()
+                    onDismiss()
+                },
+            ) {
                 Text(stringResource(R.string.action_cancel))
             }
         },
