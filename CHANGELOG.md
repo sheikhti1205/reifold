@@ -207,8 +207,15 @@ the browser prototype.
   before it counts the words as restored.
 - A naming dialog puts its keyboard away when it closes, so the keyboard cannot
   sit over the screen underneath and take the next tap.
+- A project always keeps a status that can take new work: the last one cannot be
+  deleted, Add task is not offered when none is left, and a quick capture never
+  lands in a finished status.
+- Light-theme secondary text is a step darker, so the text inside dialogs and
+  chips passes AA contrast as well as the text on the page.
 - Restoring a backup refuses the states the database would refuse: duplicate tag
   names or ids, duplicate checklist ids or tag links, a missing or second personal
   workspace, a saved view tied to another workspace's project, a previous status
-  from another project, and a custom field from another workspace. A refused file
+  from another project, a tag and task from different workspaces, a project with
+  no status, two pending reminders for one task, two properties with one name,
+  and a custom value stored in a column its property does not read. A refused file
   leaves the existing data untouched.

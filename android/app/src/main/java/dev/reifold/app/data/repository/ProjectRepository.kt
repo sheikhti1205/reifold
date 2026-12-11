@@ -42,6 +42,10 @@ class ProjectRepository(
     suspend fun firstStatus(projectId: String): ProjectStatusEntity? =
         projectDao.firstStatus(projectId)
 
+    /** The same choice for new work: a capture never lands in a finished status. */
+    suspend fun firstOpenStatus(projectId: String): ProjectStatusEntity? =
+        projectDao.firstOpenStatus(projectId)
+
     suspend fun createProject(workspaceId: String, name: String): ProjectEntity {
         val cleanName = validateName(name)
         val now = clock.instant()
@@ -164,16 +168,23 @@ class ProjectRepository(
     }
 
     /**
-     * A status that still holds tasks is refused, and so is the last one. Moving the
-     * tasks is the user's decision, and a project without a status cannot take work.
+     * A status that still holds tasks is refused, and so is the last status that
+     * can take new work. Moving the tasks is the user's decision, and a project
+     * whose only status is finished cannot take work at all.
      */
     suspend fun deleteStatus(statusId: String) {
         val status = requireStatus(statusId)
         if (taskDao.countForStatus(statusId) > 0) {
             throw IllegalStateException("Move the tasks in this status before deleting it")
         }
-        require(projectDao.statuses(status.projectId).size > 1) {
+        val siblings = projectDao.statuses(status.projectId)
+        require(siblings.size > 1) {
             "A project keeps at least one status"
+        }
+        require(
+            siblings.any { it.id != statusId && it.category != StatusCategory.DONE },
+        ) {
+            "A project keeps a status for new work"
         }
         projectDao.deleteStatus(statusId)
     }

@@ -82,6 +82,13 @@ interface ProjectDao {
     )
     suspend fun firstStatus(projectId: String): ProjectStatusEntity?
 
+    /** The first status that can still take work, so a capture never lands finished. */
+    @Query(
+        "SELECT * FROM project_statuses WHERE projectId = :projectId " +
+            "AND category != 'DONE' ORDER BY sortOrder, name LIMIT 1",
+    )
+    suspend fun firstOpenStatus(projectId: String): ProjectStatusEntity?
+
     @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM project_statuses WHERE projectId = :projectId")
     suspend fun maxStatusOrder(projectId: String): Int
 

@@ -204,7 +204,7 @@ class ProjectViewModel(
             groupBy = config.group,
             visible = config.visible,
             statusOptions = statusList.map { StatusOption(id = it.id, name = it.name) },
-            canAddTask = statusList.isNotEmpty(),
+            canAddTask = statusList.any { it.category != StatusCategory.DONE },
         )
     }.stateIn(
         scope = viewModelScope,

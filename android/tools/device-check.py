@@ -501,6 +501,10 @@ def focus_order_problems():
     right. Containers are judged apart, because the shell composes the screen
     before the bars around it, and a control wrapped in a clickable parent is
     read as part of that parent, so only leaves are compared.
+
+    The navigation bar is one such container, but with five destinations it
+    alone offers four pairs. Its pairs still have to read in order; they are
+    returned separately so a caller cannot mistake the bar for the screen.
     """
     tree = dump_settled()
     parents = {child: parent for parent in tree.iter() for child in parent}
@@ -514,38 +518,48 @@ def focus_order_problems():
         groups.setdefault(id(holder), []).append((label, bounds))
     problems = []
     compared = 0
+    content = 0
     for controls in groups.values():
+        labels = [label for label, _ in controls]
+        navigation = len(controls) >= 3 and set(labels) <= RAIL_DESTINATIONS
+        if not navigation:
+            content += len(controls)
         for (first, a), (second, b) in zip(controls, controls[1:]):
-            compared += 1
+            if not navigation:
+                compared += 1
             same_band = a[1] < b[3] and b[1] < a[3]
             if same_band:
                 if b[0] < a[0] - 4:
                     problems.append((first, second))
             elif b[1] < a[1] - 4:
                 problems.append((first, second))
-    return problems, compared
+    return problems, compared, content
 
 
-def check_controls(message, minimum=3):
-    """A screen names its controls and reads them in the order it draws them.
+def check_controls(message, minimum=1):
+    """A screen names the controls it shows and reads its own content in order.
 
-    A screen with a navigation bar always offers several controls in one
-    container; a pushed screen may lay each control in its own container, so it
-    only has to prove that one pair was actually compared rather than passing
-    because nothing was.
+    The navigation bar would otherwise satisfy any count by itself: five
+    destinations always offer several pairs in one container. Only controls
+    outside it count towards `minimum`, so a destination with nothing readable
+    of its own fails instead of passing on the shell.
     """
     missing = unlabelled_controls()
     if missing:
         capture_failure(f"unlabelled controls on {message}")
         raise SystemExit(f"{message} has controls with no name: {sorted(set(missing))}")
-    out_of_order, compared = focus_order_problems()
-    if compared < minimum:
+    out_of_order, compared, content = focus_order_problems()
+    if content < minimum:
         capture_failure(f"the reading order on {message}")
-        raise SystemExit(f"{message} offered only {compared} pairs of controls to read in order")
+        raise SystemExit(
+            f"{message} shows only the navigation bar to a screen reader, "
+            f"with no control of its own"
+        )
     if out_of_order:
         capture_failure(f"focus order on {message}")
         first, second = out_of_order[0]
         raise SystemExit(f"{message} reads {second!r} before {first!r}, out of order on the screen")
+    return compared
 
 
 def screenshot(name):
@@ -1355,12 +1369,14 @@ def main():
 
     # A screen reader should hear what every control does. Each destination with
     # real content is opened and its clickable controls are read; one whose text
-    # and description are both empty would read as nothing at all.
+    # and description are both empty would read as nothing at all. The
+    # navigation bar does not count as the destination's own content, and Inbox
+    # records activity without offering a control on any row, so it has none.
     for label in ("Home", "Work", "My Tasks", "Inbox", "You"):
         tap_navigation(label)
         time.sleep(0.4)
-        check_controls(label)
-    print("ok: every destination names its controls and reads them in order", flush=True)
+        check_controls(label, minimum=0 if label == "Inbox" else 1)
+    print("ok: every destination names its controls and reads its own in order", flush=True)
 
     # The narrowest phone the product supports is 360 dp wide. Each destination is
     # opened at that width and archived, so a control that sits off the right edge

@@ -2,6 +2,8 @@ package dev.reifold.app.data.backup
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.reifold.app.core.model.ActivityEventType
+import dev.reifold.app.core.model.CustomFieldScope
+import dev.reifold.app.core.model.CustomFieldType
 import dev.reifold.app.core.model.LayoutType
 import dev.reifold.app.core.model.Priority
 import dev.reifold.app.core.model.ReminderState
@@ -9,6 +11,8 @@ import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.core.model.WorkspaceKind
 import dev.reifold.app.data.local.entity.ActivityEventEntity
 import dev.reifold.app.data.local.entity.ChecklistItemEntity
+import dev.reifold.app.data.local.entity.CustomFieldDefinitionEntity
+import dev.reifold.app.data.local.entity.CustomFieldValueEntity
 import dev.reifold.app.data.local.entity.FolderEntity
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
@@ -372,5 +376,144 @@ class BackupCodecTest {
             .replace("\"priority\":\"HIGH\"", "\"priority\":\"NOT_A_PRIORITY\"")
 
         assertEquals(BackupDecode.Invalid(BackupProblem.Corrupt), BackupCodec.decode(text))
+    }
+
+    @Test
+    fun taskInAnotherWorkspacesProjectIsRefused() {
+        val original = fullBackup()
+        val otherWorkspace = original.workspaces.first().copy(id = "other", name = "Other")
+        val broken = original.copy(
+            workspaces = original.workspaces + otherWorkspace,
+            tags = original.tags.map { it.copy(workspaceId = "other") },
+            tasks = original.tasks.map { it.copy(workspaceId = "other") },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun tagFromAnotherWorkspaceIsRefused() {
+        val original = fullBackup()
+        val otherWorkspace = original.workspaces.first().copy(id = "other", name = "Other")
+        val broken = original.copy(
+            workspaces = original.workspaces + otherWorkspace,
+            tags = original.tags.map { it.copy(workspaceId = "other") },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun projectWithoutAStatusIsRefused() {
+        val original = fullBackup()
+        val second = original.projects.first().copy(id = "project-2", name = "Second")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(projects = original.projects + second)),
+        )
+    }
+
+    @Test
+    fun previousStatusFromAnotherProjectIsRefused() {
+        val original = fullBackup()
+        val otherProject = original.projects.first().copy(id = "other", name = "Other")
+        val otherStatus = original.statuses.first().copy(id = "status-2", projectId = "other")
+        val broken = original.copy(
+            projects = original.projects + otherProject,
+            statuses = original.statuses + otherStatus,
+            tasks = original.tasks.map { it.copy(previousStatusId = "status-2") },
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun repeatedTagLinkIsRefused() {
+        val original = fullBackup()
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(taskTags = original.taskTags + original.taskTags.first())),
+        )
+    }
+
+    @Test
+    fun twoPendingRemindersForOneTaskAreRefused() {
+        val original = fullBackup()
+        val second = original.reminders.first().copy(id = "reminder-2")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(original.copy(reminders = original.reminders + second)),
+        )
+    }
+
+    @Test
+    fun twoPropertiesWithOneNameInOneScopeAreRefused() {
+        val original = fullBackup()
+        val first = definition(CustomFieldType.TEXT, "Effort")
+        val second = first.copy(id = "definition-2", name = "effort")
+
+        assertEquals(
+            BackupProblem.BrokenReferences,
+            BackupCodec.validate(
+                original.copy(customFieldDefinitions = listOf(first, second)),
+            ),
+        )
+    }
+
+    @Test
+    fun aValueTypedUnlikeItsDefinitionIsRefused() {
+        val broken = withCustomField(
+            type = CustomFieldType.NUMBER,
+            value = value(text = "three"),
+        )
+
+        assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun aValueTypedLikeItsDefinitionIsAccepted() {
+        val good = withCustomField(
+            type = CustomFieldType.NUMBER,
+            value = value(number = 3.0),
+        )
+
+        assertNull(BackupCodec.validate(good))
+    }
+
+    private fun definition(type: CustomFieldType, name: String) = CustomFieldDefinitionEntity(
+        id = "definition",
+        scopeType = CustomFieldScope.PROJECT,
+        scopeId = "project",
+        name = name,
+        type = type,
+        createdAt = at,
+        updatedAt = at,
+    )
+
+    private fun value(
+        text: String? = null,
+        number: Double? = null,
+    ) = CustomFieldValueEntity(
+        id = "value",
+        taskId = "task",
+        fieldDefinitionId = "definition",
+        textValue = text,
+        numberValue = number,
+        createdAt = at,
+        updatedAt = at,
+    )
+
+    private fun withCustomField(
+        type: CustomFieldType,
+        value: CustomFieldValueEntity,
+    ): BackupData {
+        val original = fullBackup()
+        return original.copy(
+            customFieldDefinitions = listOf(definition(type, "Effort")),
+            customFieldValues = listOf(value),
+        )
     }
 }

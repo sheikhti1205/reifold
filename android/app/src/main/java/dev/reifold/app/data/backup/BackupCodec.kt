@@ -131,9 +131,12 @@ object BackupCodec {
         val workspaceIds = data.workspaces.map { it.id }
         val folderIds = data.folders.map { it.id }
         val projectIds = data.projects.map { it.id }
+        val projectWorkspace = data.projects.associate { it.id to it.workspaceId }
         val statusById = data.statuses.associateBy { it.id }
         val taskIds = data.tasks.map { it.id }
+        val taskById = data.tasks.associateBy { it.id }
         val tagIds = data.tags.map { it.id }
+        val tagById = data.tags.associateBy { it.id }
 
         if (workspaceIds.duplicates() || folderIds.duplicates()) {
             return BackupProblem.BrokenReferences
@@ -175,7 +178,18 @@ object BackupCodec {
         if (data.statuses.any { it.projectId !in projectIds }) {
             return BackupProblem.BrokenReferences
         }
-        if (data.tasks.any { it.workspaceId !in workspaceIds || it.projectId !in projectIds }) {
+        // A project always opens with a status, and the screen offers new work only
+        // while one that can take it exists. A project with none has no readable
+        // board and no way to add a task.
+        if (data.projects.any { project -> data.statuses.none { it.projectId == project.id } }) {
+            return BackupProblem.BrokenReferences
+        }
+        if (data.tasks.any {
+                it.workspaceId !in workspaceIds ||
+                    it.projectId !in projectIds ||
+                    projectWorkspace[it.projectId] != it.workspaceId
+            }
+        ) {
             return BackupProblem.BrokenReferences
         }
         if (data.tasks.any { task -> statusById[task.statusId]?.projectId != task.projectId }) {
@@ -204,7 +218,12 @@ object BackupCodec {
             return BackupProblem.BrokenReferences
         }
         if (data.taskTags.any { it.taskId !in taskIds || it.tagId !in tagIds } ||
-            data.taskTags.map { it.taskId to it.tagId }.duplicatePairs()
+            data.taskTags.map { it.taskId to it.tagId }.duplicatePairs() ||
+            data.taskTags.any { link ->
+                val task = taskById[link.taskId]
+                val tag = tagById[link.tagId]
+                task != null && tag != null && task.workspaceId != tag.workspaceId
+            }
         ) {
             return BackupProblem.BrokenReferences
         }
@@ -217,7 +236,6 @@ object BackupCodec {
         }
         // A view that describes a project's list belongs to that project's own
         // workspace; the screen reads it through the project.
-        val projectWorkspace = data.projects.associate { it.id to it.workspaceId }
         if (data.savedViews.any { view ->
                 view.projectId?.let { projectWorkspace[it] != view.workspaceId } == true
             }
@@ -237,8 +255,24 @@ object BackupCodec {
         if (data.reminders.any { it.taskId !in taskIds }) {
             return BackupProblem.BrokenReferences
         }
+        // One reminder per task is what the repository sets and what the task
+        // screen shows; two pending rows would arm two alarms for one decision.
+        if (data.reminders.filter { it.state == ReminderState.PENDING }
+                .map { it.taskId }
+                .duplicates()
+        ) {
+            return BackupProblem.BrokenReferences
+        }
         val definitionIds = data.customFieldDefinitions.map { it.id }
         if (definitionIds.duplicates() || data.customFieldValues.map { it.id }.duplicates()) {
+            return BackupProblem.BrokenReferences
+        }
+        // A scope keeps one property per name, ignoring case, so a file cannot
+        // restore two that the screen could not tell apart.
+        if (data.customFieldDefinitions
+                .map { Triple(it.scopeType.name, it.scopeId, it.name.lowercase()) }
+                .duplicates()
+        ) {
             return BackupProblem.BrokenReferences
         }
         if (data.customFieldValues.map { it.taskId to it.fieldDefinitionId }.duplicatePairs()) {
@@ -253,14 +287,13 @@ object BackupCodec {
         ) {
             return BackupProblem.BrokenReferences
         }
-        val taskById = data.tasks.associateBy { it.id }
         val definitionById = data.customFieldDefinitions.associateBy { it.id }
         if (data.customFieldValues.any { value ->
                 val definition = definitionById[value.fieldDefinitionId]
                 val task = taskById[value.taskId]
                 definition == null ||
                     task == null ||
-                    value.typedColumns() != 1 ||
+                    !value.matchesType(definition.type) ||
                     when (definition.scopeType) {
                         CustomFieldScope.PROJECT -> definition.scopeId != task.projectId
                         CustomFieldScope.WORKSPACE -> definition.scopeId != task.workspaceId
@@ -281,9 +314,26 @@ object BackupCodec {
         jsonValue,
     ).count { it != null }
 
-    private fun List<String>.duplicates(): Boolean = size != toSet().size
+    /**
+     * A value fills the one column its definition's type reads. A number stored
+     * in the text column restores as a property the screen silently omits.
+     */
+    private fun CustomFieldValueEntity.matchesType(type: CustomFieldType): Boolean {
+        if (typedColumns() != 1) return false
+        return when (type) {
+            CustomFieldType.TEXT,
+            CustomFieldType.URL,
+            CustomFieldType.SINGLE_SELECT -> textValue != null
+            CustomFieldType.NUMBER -> numberValue != null
+            CustomFieldType.DATE -> dateValue != null
+            CustomFieldType.CHECKBOX -> booleanValue != null
+            CustomFieldType.MULTI_SELECT -> jsonValue != null
+        }
+    }
 
-    private fun List<Pair<String, String>>.duplicatePairs(): Boolean = size != toSet().size
+    private fun List<*>.duplicates(): Boolean = size != toSet().size
+
+    private fun List<*>.duplicatePairs(): Boolean = size != toSet().size
 
     /**
      * The case folding SQLite's NOCASE applies, which is only A to Z. Folding the

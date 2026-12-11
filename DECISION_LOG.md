@@ -575,3 +575,20 @@ The earlier entry here deferred folders for session time, while the product plan
 
 A folder is a grouping, never a container. Deleting one releases its projects with a null folder id in the same transaction, so tidying the directory cannot lose work, and a project that points at a folder no longer in the store is drawn with the ungrouped ones instead of vanishing. The store moves to version 3 with a migration that only adds the table, because the project already carried a nullable folder id. The backup moves to version 4 and carries the folders; a version 3 file still opens with its projects ungrouped, which is what that file meant.
 
+
+## 2026-12-11: A project keeps a status that can take work
+
+A project's columns are its own, and deleting is refused while a column holds
+tasks. Deleting is now also refused when the column is the last one that can take
+new work, so a project can never be reduced to a single finished column. The Add
+task control follows the same rule and is not drawn when no such column exists,
+and a quick capture asks for the first column that is not finished instead of the
+first column outright, so a captured task never starts complete.
+
+## 2026-12-11: Secondary text is measured on the surface it sits on
+
+The light theme's muted tone passed on the canvas and failed inside a dialog by a
+small margin, because a dialog fills a higher surface than the page. The tone is
+one step darker, the dark theme's muted tone one step lighter for the same reason
+on a tinted container, and the contrast test now measures both text tones against
+every container the screens draw them on rather than only against the canvas.

@@ -130,6 +130,30 @@ class ProjectStatusTest {
     }
 
     @Test
+    fun theLastStatusThatTakesWorkCannotBeDeleted() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val backlog = statuses.single { it.name == "Backlog" }
+
+        projectRepository.deleteStatus(statuses.single { it.name == "Doing" }.id)
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking { projectRepository.deleteStatus(backlog.id) }
+        }
+        assertEquals(2, projectRepository.observeStatuses(project.id).first().size)
+    }
+
+    @Test
+    fun aProjectWithOnlyFinishedStatusHasNoStatusForNewWork() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        projectRepository.observeStatuses(project.id).first()
+            .filter { it.category != StatusCategory.DONE }
+            .forEach { database.projectDao().deleteStatus(it.id) }
+
+        assertNull(projectRepository.firstOpenStatus(project.id))
+    }
+
+    @Test
     fun aNewStatusLandsLastWithNoMarker() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
 

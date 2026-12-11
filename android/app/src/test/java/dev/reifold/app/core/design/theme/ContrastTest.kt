@@ -36,6 +36,54 @@ class ContrastTest {
         assertBody(LightSemanticColors.focus, LightScheme.background, "light focus ring")
     }
 
+    /**
+     * Dialog bodies and chips draw text on a container, not on the canvas. A
+     * secondary tone that passes on white can still fail on the surface a dialog
+     * fills, which is what happened in the light theme.
+     */
+    @Test
+    fun textOnContainersPassesAa() {
+        val themes = listOf(
+            "light" to LightScheme,
+            "dark" to DarkScheme,
+            "amoled" to AmoledScheme,
+        )
+        for ((name, scheme) in themes) {
+            val containers = listOf(
+                "the primary container" to scheme.primaryContainer,
+                "the secondary container" to scheme.secondaryContainer,
+                "the tertiary container" to scheme.tertiaryContainer,
+                "the error container" to scheme.errorContainer,
+                "the high surface" to scheme.surfaceContainerHigh,
+                "the highest surface" to scheme.surfaceContainerHighest,
+            )
+            for ((surface, colour) in containers) {
+                assertBody(scheme.onSurface, colour, "$name body text on $surface")
+                assertBody(scheme.onSurfaceVariant, colour, "$name secondary text on $surface")
+            }
+            assertBody(
+                scheme.onPrimaryContainer,
+                scheme.primaryContainer,
+                "$name text on the primary container tone",
+            )
+            assertBody(
+                scheme.onSecondaryContainer,
+                scheme.secondaryContainer,
+                "$name text on the secondary container tone",
+            )
+            assertBody(
+                scheme.onTertiaryContainer,
+                scheme.tertiaryContainer,
+                "$name text on the tertiary container tone",
+            )
+            assertBody(
+                scheme.onErrorContainer,
+                scheme.errorContainer,
+                "$name text on the error container tone",
+            )
+        }
+    }
+
     @Test
     fun darkTextPairsPassAa() {
         assertBody(DarkScheme.onBackground, DarkScheme.background, "dark body text")

@@ -73,7 +73,7 @@ class QuickCaptureViewModel(
             saving.value = true
             failed.value = false
             try {
-                val status = projectRepository.firstStatus(projectId)
+                val status = projectRepository.firstOpenStatus(projectId)
                 if (status == null) {
                     failed.value = true
                     return@launch

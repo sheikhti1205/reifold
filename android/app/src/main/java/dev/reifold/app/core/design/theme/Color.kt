@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 
 private val White = Color(0xFFFFFFFF)
 private val Ink = Color(0xFF151A22)
-private val InkMuted = Color(0xFF687180)
+private val InkMuted = Color(0xFF59616D)
 private val Slate = Color(0xFF53657E)
 private val SlateSoft = Color(0xFFDCE3EE)
 private val SlateOnDark = Color(0xFFA9BBD3)
@@ -73,7 +73,7 @@ internal val DarkScheme = darkColorScheme(
     surface = Color(0xFF171C23),
     onSurface = Color(0xFFF1F4F8),
     surfaceVariant = Color(0xFF1D232C),
-    onSurfaceVariant = Color(0xFFA4ADBA),
+    onSurfaceVariant = Color(0xFFACB4C1),
     surfaceContainerLowest = Color(0xFF0C0F13),
     surfaceContainerLow = Color(0xFF171C23),
     surfaceContainer = Color(0xFF1D232C),
