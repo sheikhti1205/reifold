@@ -1,5 +1,6 @@
 package dev.reifold.app.data.repository
 
+import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.ReminderState
 import dev.reifold.app.data.local.dao.ReminderDao
 import dev.reifold.app.data.local.entity.ReminderEntity
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.map
 class ReminderRepository(
     private val reminderDao: ReminderDao,
     private val scheduler: ReminderScheduler,
+    private val activity: ActivityRecorder,
     private val clock: Clock = Clock.systemUTC(),
 ) {
 
@@ -32,7 +34,12 @@ class ReminderRepository(
 
     suspend fun find(reminderId: String): ReminderEntity? = reminderDao.find(reminderId)
 
-    suspend fun schedule(taskId: String, triggerAt: Instant): ReminderEntity {
+    suspend fun schedule(
+        taskId: String,
+        triggerAt: Instant,
+        subject: String,
+        workspaceId: String,
+    ): ReminderEntity {
         require(triggerAt.isAfter(clock.instant())) { "A reminder must be in the future" }
         clear(taskId)
         val now = clock.instant()
@@ -45,13 +52,37 @@ class ReminderRepository(
             createdAt = now,
             updatedAt = now,
         )
-        reminderDao.upsert(reminder)
+        // The Inbox lists reminders beside the other changes, so the line is
+        // written with the row and reads the task as it was when it was set.
+        activity.record(
+            type = ActivityEventType.REMINDER_SET,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = taskId,
+            workspaceId = workspaceId,
+            subject = subject,
+        ) {
+            reminderDao.upsert(reminder)
+        }
         scheduler.schedule(reminder)
         return reminder
     }
 
-    /** Takes the reminder off the task and out of the system's hands. */
-    suspend fun cancel(taskId: String) = clear(taskId)
+    /**
+     * Takes the reminder off the task and out of the system's hands. A task with
+     * no reminder is left alone, so asking twice writes no line.
+     */
+    suspend fun cancel(taskId: String, subject: String, workspaceId: String) {
+        if (reminderDao.forTask(taskId).isEmpty()) return
+        activity.record(
+            type = ActivityEventType.REMINDER_CLEARED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = taskId,
+            workspaceId = workspaceId,
+            subject = subject,
+        ) {
+            clear(taskId)
+        }
+    }
 
     /** Records that the alarm fired, so the row stops counting as pending. */
     suspend fun delivered(reminderId: String) {

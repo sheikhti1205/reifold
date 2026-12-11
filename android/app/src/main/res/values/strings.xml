@@ -40,6 +40,7 @@
     <string name="task_detail_status">Status</string>
     <string name="task_detail_priority">Priority</string>
     <string name="task_detail_due">Due date</string>
+    <string name="task_detail_start">Start date</string>
     <string name="task_detail_due_time">Time</string>
     <string name="task_detail_reminder">Reminder</string>
     <string name="task_error_reminder">The reminder was not saved. Choose a time later than now and try again.</string>
@@ -246,8 +247,21 @@
     <string name="activity_archived">Archived</string>
     <string name="activity_restored">Restored</string>
     <string name="activity_deleted">Deleted</string>
+    <string name="activity_reminder_set">Reminder set</string>
+    <string name="activity_reminder_cleared">Reminder removed</string>
 
     <string name="you_title">You</string>
+    <string name="you_profile">Profile</string>
+    <string name="you_profile_body">This is your workspace. It has no account, and nothing leaves this device unless you export a backup.</string>
+    <string name="you_help">Help</string>
+    <string name="you_help_views_title">One task, every view</string>
+    <string name="you_help_views_body">A project\'s list, its board, My Tasks and Home read the same tasks. Finishing a task in one place finishes it everywhere.</string>
+    <string name="you_help_data_title">Where the work lives</string>
+    <string name="you_help_data_body">On this device. There is no account and nothing is uploaded, so the app works the same without a connection.</string>
+    <string name="you_help_backup_title">Back up before you wipe</string>
+    <string name="you_help_backup_body">A backup is one file you choose. Restoring replaces everything in the app, and a file that cannot be read changes nothing.</string>
+    <string name="you_help_reminder_title">Reminders are local alarms</string>
+    <string name="you_help_reminder_body">A reminder needs the notification permission. If you deny it, the task screen says a reminder cannot be set.</string>
     <string name="you_appearance">Appearance</string>
     <string name="you_appearance_body">Choose how ReiFold looks. The change applies immediately.</string>
     <string name="theme_system">Follow system</string>

@@ -312,6 +312,24 @@ class TaskRepository(
         }
     }
 
+    /**
+     * A start date says when work may begin. Nothing reads it for a deadline or a
+     * sort, so setting it never moves a task between Home's modules.
+     */
+    suspend fun setStartDate(taskId: String, startDate: LocalDate?) {
+        val task = requireTask(taskId)
+        if (startDate == task.startDate) return
+        activity.record(
+            type = ActivityEventType.UPDATED,
+            entityType = ActivityRecorder.ENTITY_TASK,
+            entityId = task.id,
+            workspaceId = task.workspaceId,
+            subject = task.title,
+        ) {
+            taskDao.setStartDate(taskId, startDate, clock.instant())
+        }
+    }
+
     /** Clearing a deadline clears its time too, because a time cannot outlive its day. */
     suspend fun clearDueDate(taskId: String) {
         val task = requireTask(taskId)

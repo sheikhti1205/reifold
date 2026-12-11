@@ -559,3 +559,12 @@ A project owns its views. The flat list across every project had none, so a filt
 
 The flat list filters by priority and deadline only. A status is defined inside one project and two projects can give a different column the same name, so offering every status together would mislead about what the filter means. Grouping is not offered there either, because the list draws no group headings.
 
+
+## 2026-12-11: A start date is not a deadline
+
+The task record has carried a start date since the first schema, and the backup writes it, but no screen could reach it. It is now set and cleared from the task screen beside the planned day and the deadline. It stays out of Home and out of My Day, because those answer what work is due, and a start date only says when work may begin.
+
+## 2026-12-11: Reminders are changes the Inbox records
+
+The product says the Inbox holds reminders with the other changes. Setting one now writes a line, and so does removing one, from the same repository that stores the reminder and with the task title as it read at the time. A task with no reminder writes nothing when it is asked to cancel.
+

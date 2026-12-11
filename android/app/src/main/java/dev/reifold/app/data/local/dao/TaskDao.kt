@@ -148,6 +148,9 @@ interface TaskDao {
     @Query("UPDATE tasks SET plannedDate = :plannedDate, updatedAt = :at WHERE id = :id")
     suspend fun setPlannedDate(id: String, plannedDate: LocalDate?, at: Instant)
 
+    @Query("UPDATE tasks SET startDate = :startDate, updatedAt = :at WHERE id = :id")
+    suspend fun setStartDate(id: String, startDate: LocalDate?, at: Instant)
+
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun delete(id: String)
 }

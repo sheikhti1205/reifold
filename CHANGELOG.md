@@ -120,6 +120,17 @@ the browser prototype.
   and keeps its layout, and a view keeps its filter when its layout changes.
 - Android auto-backup is off, so the task database is not uploaded off the
   device by the platform.
+- A task carries a start date beside its planned day and its deadline. The start
+  date says when work may begin, so it never moves a task between Home's modules;
+  it is set and cleared from the task screen.
+- Setting or removing a reminder writes a line in the Inbox, so the day's record
+  shows the reminder beside the moves and completions it sits among.
+- You states the local profile, which is the workspace and nothing else, and
+  answers four questions about views, where the work lives, backups and
+  reminders. The restore confirmation survives the app being killed while the
+  file is being read.
+- The emulator check opens every destination at twice the text size, and again at
+  360 dp wide, and archives a screenshot of each.
 - My Tasks carries the same two controls a project does: a filter over
   priority and deadline, since a status belongs to one project and the same name
   can mean a different column in another, and saved views over the flat list.

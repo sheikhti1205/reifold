@@ -169,6 +169,8 @@ class TaskViewModel(
 
     fun setPlannedDate(date: LocalDate?) = update { taskRepository.setPlannedDate(taskId, date) }
 
+    fun setStartDate(date: LocalDate?) = update { taskRepository.setStartDate(taskId, date) }
+
     fun clearDueDate() = update { taskRepository.clearDueDate(taskId) }
 
     /**
@@ -176,10 +178,11 @@ class TaskViewModel(
      * clearing it takes the arrangement out of the system's hands too.
      */
     fun setReminder(at: Instant?) = update(failure = Message.ReminderFailed) {
+        val task = taskRepository.findTask(taskId) ?: return@update
         if (at == null) {
-            reminders.cancel(taskId)
+            reminders.cancel(taskId, task.title, task.workspaceId)
         } else {
-            reminders.schedule(taskId, at)
+            reminders.schedule(taskId, at, task.title, task.workspaceId)
         }
     }
 

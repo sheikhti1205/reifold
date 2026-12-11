@@ -80,4 +80,6 @@ private fun actionLabel(type: ActivityEventType): Int = when (type) {
     ActivityEventType.ARCHIVED -> R.string.activity_archived
     ActivityEventType.RESTORED -> R.string.activity_restored
     ActivityEventType.DELETED -> R.string.activity_deleted
+    ActivityEventType.REMINDER_SET -> R.string.activity_reminder_set
+    ActivityEventType.REMINDER_CLEARED -> R.string.activity_reminder_cleared
 }

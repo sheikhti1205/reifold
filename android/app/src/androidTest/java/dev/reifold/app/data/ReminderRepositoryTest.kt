@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import dev.reifold.app.core.model.ActivityEventType
 import dev.reifold.app.core.model.DefaultStatus
 import dev.reifold.app.core.model.ReminderState
 import dev.reifold.app.core.model.StatusCategory
@@ -12,6 +13,7 @@ import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.local.entity.ReminderEntity
 import dev.reifold.app.data.reminder.ReminderScheduler
 import dev.reifold.app.data.repository.ActivityRecorder
+import dev.reifold.app.data.repository.ActivityRepository
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.ReminderRepository
 import dev.reifold.app.data.repository.TaskRepository
@@ -56,6 +58,8 @@ class ReminderRepositoryTest {
     private lateinit var reminders: ReminderRepository
     private lateinit var scheduler: RecordingScheduler
     private lateinit var taskId: String
+    private lateinit var workspaceId: String
+    private lateinit var activityRepository: ActivityRepository
 
     @Before
     fun setUp() = runBlocking {
@@ -91,12 +95,13 @@ class ReminderRepositoryTest {
             clock = clock,
         )
         scheduler = RecordingScheduler()
-        reminders = ReminderRepository(database.reminderDao(), scheduler, clock)
+        reminders = ReminderRepository(database.reminderDao(), scheduler, activity, clock)
 
-        val workspaceId = workspaces.ensurePersonalWorkspace().id
+        workspaceId = workspaces.ensurePersonalWorkspace().id
         val projectId = projects.createProject(workspaceId, "Launch").id
         val statusId = projects.observeStatuses(projectId).first().first().id
         taskId = tasks.createTask(projectId, statusId, "Write the brief").id
+        activityRepository = ActivityRepository(database.activityDao())
     }
 
     @After
@@ -108,7 +113,7 @@ class ReminderRepositoryTest {
 
     @Test
     fun aReminderIsStoredAndHandedToTheSystem() = runBlocking {
-        reminders.schedule(taskId, later)
+        reminders.schedule(taskId, later, "Write the brief", workspaceId)
 
         val stored = reminders.observePending(taskId).first()
         assertEquals(later, stored?.triggerAt)
@@ -119,8 +124,8 @@ class ReminderRepositoryTest {
 
     @Test
     fun schedulingAgainReplacesTheOldReminderAndItsAlarm() = runBlocking {
-        val first = reminders.schedule(taskId, later)
-        val second = reminders.schedule(taskId, later.plusSeconds(3_600))
+        val first = reminders.schedule(taskId, later, "Write the brief", workspaceId)
+        val second = reminders.schedule(taskId, later.plusSeconds(3_600), "Write the brief", workspaceId)
 
         assertNull(database.reminderDao().find(first.id))
         assertEquals(listOf(first.notificationId), scheduler.cancelled)
@@ -131,7 +136,7 @@ class ReminderRepositoryTest {
     @Test
     fun aMomentInThePastIsRefusedRatherThanStored() = runBlocking {
         val refused = runCatching {
-            reminders.schedule(taskId, Instant.parse("2026-12-10T09:00:00Z"))
+            reminders.schedule(taskId, Instant.parse("2026-12-10T09:00:00Z"), "Write the brief", workspaceId)
         }.isFailure
 
         assertTrue(refused)
@@ -141,9 +146,9 @@ class ReminderRepositoryTest {
 
     @Test
     fun cancellingTakesTheAlarmBack() = runBlocking {
-        val reminder = reminders.schedule(taskId, later)
+        val reminder = reminders.schedule(taskId, later, "Write the brief", workspaceId)
 
-        reminders.cancel(taskId)
+        reminders.cancel(taskId, "Write the brief", workspaceId)
 
         assertNull(reminders.observePending(taskId).first())
         assertEquals(listOf(reminder.notificationId), scheduler.cancelled)
@@ -152,7 +157,7 @@ class ReminderRepositoryTest {
 
     @Test
     fun aDeliveredReminderStopsCountingAsPending() = runBlocking {
-        val reminder = reminders.schedule(taskId, later)
+        val reminder = reminders.schedule(taskId, later, "Write the brief", workspaceId)
 
         reminders.delivered(reminder.id)
 
@@ -161,8 +166,22 @@ class ReminderRepositoryTest {
     }
 
     @Test
+    fun aReminderWritesWhatTheInboxShows() = runBlocking {
+        reminders.schedule(taskId, later, "Write the brief", workspaceId)
+
+        val set = activityRepository.observeRecent(workspaceId).first().first()
+        assertEquals(ActivityEventType.REMINDER_SET, set.type)
+        assertEquals("Write the brief", set.subject)
+
+        reminders.cancel(taskId, "Write the brief", workspaceId)
+
+        val cleared = activityRepository.observeRecent(workspaceId).first().first()
+        assertEquals(ActivityEventType.REMINDER_CLEARED, cleared.type)
+    }
+
+    @Test
     fun pendingRemindersArePutBackAfterARestart() = runBlocking {
-        reminders.schedule(taskId, later)
+        reminders.schedule(taskId, later, "Write the brief", workspaceId)
         scheduler.scheduled.clear()
 
         reminders.reschedulePending()

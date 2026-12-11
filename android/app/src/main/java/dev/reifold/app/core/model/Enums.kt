@@ -20,4 +20,16 @@ enum class CustomFieldType { TEXT, NUMBER, DATE, SINGLE_SELECT, MULTI_SELECT, CH
 
 enum class ReminderState { PENDING, DELIVERED, DISMISSED, FAILED }
 
-enum class ActivityEventType { CREATED, UPDATED, COMPLETED, REOPENED, ARCHIVED, RESTORED, DELETED }
+enum class ActivityEventType {
+    CREATED,
+    UPDATED,
+    COMPLETED,
+    REOPENED,
+    ARCHIVED,
+    RESTORED,
+    DELETED,
+
+    /** A reminder set on a task, and one taken off it. */
+    REMINDER_SET,
+    REMINDER_CLEARED,
+}

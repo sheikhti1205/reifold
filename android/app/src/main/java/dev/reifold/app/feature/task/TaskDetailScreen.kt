@@ -83,6 +83,7 @@ fun TaskDetailScreen(
     var noting by rememberSaveable { mutableStateOf(false) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
     var pickingPlan by rememberSaveable { mutableStateOf(false) }
+    var pickingStart by rememberSaveable { mutableStateOf(false) }
     var pickingTime by rememberSaveable { mutableStateOf(false) }
     var pickingReminderDate by rememberSaveable { mutableStateOf(false) }
     var pickingReminderTime by rememberSaveable { mutableStateOf(false) }
@@ -212,6 +213,13 @@ fun TaskDetailScreen(
                             )
                         },
                         onSelect = { viewModel.setPriority(Priority.valueOf(it)) },
+                    )
+                    RowSeparator()
+                    PropertyRow(
+                        label = stringResource(R.string.task_detail_start),
+                        value = task.startDate?.let { formatDate(it) }
+                            ?: stringResource(R.string.task_detail_none),
+                        onClick = { pickingStart = true },
                     )
                     RowSeparator()
                     PropertyRow(
@@ -451,6 +459,21 @@ fun TaskDetailScreen(
             onClear = {
                 pickingDate = false
                 viewModel.clearDueDate()
+            },
+        )
+    }
+
+    if (pickingStart && task != null) {
+        DueDateDialog(
+            initialDate = task.startDate,
+            onDismiss = { pickingStart = false },
+            onConfirm = { date: LocalDate ->
+                pickingStart = false
+                viewModel.setStartDate(date)
+            },
+            onClear = {
+                pickingStart = false
+                viewModel.setStartDate(null)
             },
         )
     }

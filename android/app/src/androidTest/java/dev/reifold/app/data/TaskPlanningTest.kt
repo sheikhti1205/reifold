@@ -130,6 +130,18 @@ class TaskPlanningTest {
     }
 
     @Test
+    fun aStartDateStaysOnTheTaskAndIsNotADeadline() = runBlocking {
+        tasks.setStartDate(taskId, today)
+
+        assertEquals(today, database.taskDao().find(taskId)?.startDate)
+        // A start date says when work may begin, so it never enters a day's list.
+        assertTrue(tasks.observeForDay(today).first().isEmpty())
+
+        tasks.setStartDate(taskId, null)
+        assertNull(database.taskDao().find(taskId)?.startDate)
+    }
+
+    @Test
     fun planningTwiceWritesOneLineAndKeepsTheLastDay() = runBlocking {
         tasks.setPlannedDate(taskId, today)
         tasks.setPlannedDate(taskId, today.plusDays(1))

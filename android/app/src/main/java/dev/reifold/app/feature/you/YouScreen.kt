@@ -34,7 +34,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +47,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.reifold.app.BuildConfig
 import dev.reifold.app.R
 import dev.reifold.app.core.design.components.BrandMark
+import dev.reifold.app.core.design.components.Module
+import dev.reifold.app.core.design.components.RowSeparator
 import dev.reifold.app.core.design.components.ScreenColumn
 import dev.reifold.app.core.design.components.SectionLabel
 import dev.reifold.app.core.design.theme.AccentOption
@@ -95,6 +97,14 @@ fun YouScreen(
     val systemDark = isSystemInDarkTheme()
 
     ScreenColumn(title = stringResource(R.string.you_title), modifier = modifier) {
+        SectionLabel(stringResource(R.string.you_profile))
+        ProfileRow()
+        Text(
+            text = stringResource(R.string.you_profile_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
         SectionLabel(stringResource(R.string.you_appearance))
         Text(
             text = stringResource(R.string.you_appearance_body),
@@ -168,6 +178,28 @@ fun YouScreen(
 
         DataSection()
 
+        Module(title = stringResource(R.string.you_help)) {
+            HelpItem(
+                title = stringResource(R.string.you_help_views_title),
+                body = stringResource(R.string.you_help_views_body),
+            )
+            RowSeparator()
+            HelpItem(
+                title = stringResource(R.string.you_help_data_title),
+                body = stringResource(R.string.you_help_data_body),
+            )
+            RowSeparator()
+            HelpItem(
+                title = stringResource(R.string.you_help_backup_title),
+                body = stringResource(R.string.you_help_backup_body),
+            )
+            RowSeparator()
+            HelpItem(
+                title = stringResource(R.string.you_help_reminder_title),
+                body = stringResource(R.string.you_help_reminder_body),
+            )
+        }
+
         SectionLabel(stringResource(R.string.you_about), modifier = Modifier.padding(top = Spacing.sm))
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -180,6 +212,46 @@ fun YouScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+@Composable
+private fun ProfileRow(
+    viewModel: YouViewModel = viewModel(factory = YouViewModel.Factory),
+) {
+    val name by viewModel.workspaceName.collectAsStateWithLifecycle()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        BrandMark(size = Spacing.xl)
+        Text(
+            text = name ?: stringResource(R.string.workspace_personal),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** One short answer in the help list. Static text is help, not a control. */
+@Composable
+private fun HelpItem(title: String, body: String) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -293,7 +365,7 @@ private fun DataSection(
     viewModel: BackupViewModel = viewModel(factory = BackupViewModel.Factory),
 ) {
     val status by viewModel.status.collectAsStateWithLifecycle()
-    var pendingRestore by remember { mutableStateOf<Uri?>(null) }
+    var pendingRestore by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),

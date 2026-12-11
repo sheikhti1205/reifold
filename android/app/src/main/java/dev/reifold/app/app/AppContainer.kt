@@ -69,6 +69,7 @@ class AppContainer(context: Context) {
     val reminderRepository = ReminderRepository(
         reminderDao = database.reminderDao(),
         scheduler = AlarmReminderScheduler(applicationContext),
+        activity = activityRecorder,
     )
 
     val tagRepository = TagRepository(
