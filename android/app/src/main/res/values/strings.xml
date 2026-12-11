@@ -28,6 +28,8 @@
     <string name="home_loading">Loading your day</string>
     <string name="task_meta_due">%1$s, due %2$s</string>
     <string name="task_meta_planned">%1$s, planned %2$s</string>
+    <string name="task_mark_done">Mark %1$s done</string>
+    <string name="task_mark_not_done">Mark %1$s not done</string>
     <string name="task_due_set">Set due date</string>
     <string name="task_due_value">Due %1$s</string>
     <string name="task_due_clear">Clear date</string>

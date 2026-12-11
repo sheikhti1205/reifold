@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
@@ -118,7 +120,17 @@ fun TaskRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onToggle != null) {
-            Checkbox(checked = completed, onCheckedChange = { onToggle() })
+            val toggleLabel = stringResource(
+                if (completed) R.string.task_mark_not_done else R.string.task_mark_done,
+                title,
+            )
+            Checkbox(
+                checked = completed,
+                onCheckedChange = { onToggle() },
+                // The box stands alone in the row's semantics, so it names the task
+                // it completes instead of reading as a bare checkbox.
+                modifier = Modifier.semantics { contentDescription = toggleLabel },
+            )
         }
         Column(
             modifier = Modifier
