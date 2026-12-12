@@ -117,6 +117,30 @@ class StoreRepairTest {
     }
 
     @Test
+    fun aSoundStoreIsLeftExactlyAsItIs() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statusesBefore = projectRepository.observeStatuses(project.id).first()
+        database.taskDao().upsert(
+            TaskEntity(
+                id = "task-1",
+                workspaceId = workspaceId,
+                projectId = project.id,
+                statusId = statusesBefore.first().id,
+                title = "Write the brief",
+                sortKey = 1.0,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant(),
+            ),
+        )
+        val taskBefore = checkNotNull(database.taskDao().find("task-1"))
+
+        repair.repair(openName = "To do", doneName = "Done")
+
+        assertEquals(statusesBefore, projectRepository.observeStatuses(project.id).first())
+        assertEquals(taskBefore, checkNotNull(database.taskDao().find("task-1")))
+    }
+
+    @Test
     fun aTaskThatRemembersAColumnThatIsGoneForgetsIt() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()

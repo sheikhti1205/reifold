@@ -10,6 +10,7 @@ import dev.reifold.app.data.local.dao.TaskDao
 import dev.reifold.app.data.local.entity.ProjectEntity
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
 import dev.reifold.app.data.model.ProjectSummary
+import dev.reifold.app.data.model.StatusPosition
 import java.time.Clock
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -215,13 +216,19 @@ class ProjectRepository(
         category: StatusCategory,
         colour: ProjectColour?,
     ) {
+        // The board writes positions one step apart, and a position above the
+        // range would make the store export a file that cannot be restored.
+        val position = projectDao.maxStatusOrder(projectId)
+        check(position < StatusPosition.MAX) {
+            "This project has reached its status limit"
+        }
         projectDao.upsertStatus(
             ProjectStatusEntity(
                 id = UUID.randomUUID().toString(),
                 projectId = projectId,
                 name = validateName(name),
                 category = category,
-                sortOrder = projectDao.maxStatusOrder(projectId) + 1,
+                sortOrder = position + 1,
                 colour = colour?.name,
             ),
         )

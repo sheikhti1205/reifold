@@ -166,21 +166,22 @@ the browser prototype.
 - The light theme's failure and success tones meet WCAG AA against the surfaces
   they fill, and the contrast test now measures each tone on its own container.
 - Deleting a status is decided and written in one transaction, so two deletes
-  cannot remove the last column of a kind between them. A store left in that
-  state by an earlier build gains the missing column when it opens, and a task
-  that remembers a column the store no longer has forgets it.
+  cannot remove the last column of a kind between them.
 - Finishing a task that already sits in a finished column keeps the column it
   came from, so reopening never lands in a finished column.
 - Export reads the whole store inside one transaction, so a file never holds a
   task whose column is missing from the same file.
 - A saved view filtered to a deleted column drops that condition and keeps the
-  rest, so the board still draws its columns and the filter sheet still has a
-  chip for every condition.
+  rest, so the board still draws its columns and every condition still in force
+  keeps its chip.
 - A backup file is refused when a choice property offers fewer than two choices,
-  or when a column position is beyond what the board can hold.
+  or when a column position is beyond what the board can hold. Restoring one is
+  checked against the same rules before it is written, so a store never opens
+  without a column of each kind.
 - A status refusal names the project it came from, and the message stays above
   the scrolling list instead of scrolling out of view. The confirmation and
-  error copy now say that archived and trashed tasks also keep a status in use.
+  error copy now say that archived and trashed tasks also keep a status in use,
+  and the error says nothing was changed.
 
 ### Browser prototype
 

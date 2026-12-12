@@ -10,6 +10,7 @@ import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.ReiFoldDatabase
 import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.model.StatusPosition
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.TaskRepository
@@ -241,6 +242,38 @@ class ProjectStatusTest {
             .forEach { database.projectDao().deleteStatus(it.id) }
 
         assertNull(projectRepository.firstOpenStatus(project.id))
+    }
+
+    @Test
+    fun aProjectAtThePositionLimitRefusesAnotherStatus() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val first = projectRepository.observeStatuses(project.id).first().first()
+        database.projectDao().upsertStatuses(
+            listOf(first.copy(sortOrder = StatusPosition.MAX)),
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            runBlocking {
+                projectRepository.addStatus(project.id, "Waiting", StatusCategory.ACTIVE)
+            }
+        }
+    }
+
+    @Test
+    fun reopeningWithAStatusTheProjectDoesNotHaveIsRefused() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val other = projectRepository.createProject(workspaceId, "Other")
+        val tasks = taskRepository()
+        val task = tasks.createTask(
+            project.id,
+            projectRepository.observeStatuses(project.id).first().first().id,
+            "Write the brief",
+        )
+        val foreign = projectRepository.observeStatuses(other.id).first().first().id
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { tasks.reopenTask(task.id, foreign) }
+        }
     }
 
     @Test

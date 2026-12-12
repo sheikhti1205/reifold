@@ -77,7 +77,9 @@ fun WorkScreen(
     var statusesOf by rememberSaveable { mutableStateOf<String?>(null) }
     // Status failures belong inside the dialog of the project that produced them,
     // which covers the screen's own banner while it is open.
-    val statusFailure = if (statusesOf != null && statusProject == statusesOf) {
+    val statusFailure = if (
+        statusFailureBelongsTo(statusesOf, statusProject, message?.isStatusFailure == true)
+    ) {
         message?.takeIf { it.isStatusFailure }
     } else {
         null

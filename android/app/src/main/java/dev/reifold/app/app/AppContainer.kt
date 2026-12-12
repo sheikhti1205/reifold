@@ -116,11 +116,13 @@ class AppContainer(context: Context) {
     fun start() {
         scope.launch {
             workspaceRepository.ensurePersonalWorkspace()
+            // Reminders come first: a failed repair must not leave the alarms of
+            // the day unarmed as well.
+            reminderRepository.reschedulePending()
             storeRepair.repair(
                 openName = applicationContext.getString(R.string.status_todo),
                 doneName = applicationContext.getString(R.string.status_done),
             )
-            reminderRepository.reschedulePending()
         }
     }
 

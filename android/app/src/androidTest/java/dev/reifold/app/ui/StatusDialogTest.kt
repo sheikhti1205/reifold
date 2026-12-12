@@ -84,13 +84,21 @@ class StatusDialogTest {
 
     @Test
     fun aRefusalIsShownInsideTheStatusesDialog() {
+        // Enough columns to overflow the dialog's scroll area, so the last one
+        // can only be reached by scrolling and a banner inside the scroll would
+        // leave the screen.
+        val statuses = (1..20).map { position ->
+            status(
+                id = "status-$position",
+                name = "Column $position",
+                category = if (position == 20) StatusCategory.DONE else StatusCategory.ACTIVE,
+                sortOrder = position,
+            )
+        }
         compose.setContent {
             Theme {
                 StatusesDialog(
-                    statuses = listOf(
-                        status("open", "To do", StatusCategory.NOT_STARTED, 0),
-                        status("done", "Done", StatusCategory.DONE, 1),
-                    ),
+                    statuses = statuses,
                     failure = "This status cannot be deleted.",
                     onDismissFailure = {},
                     onDismiss = {},
@@ -101,6 +109,7 @@ class StatusDialogTest {
             }
         }
 
+        compose.onNodeWithText("Column 20").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("This status cannot be deleted.").assertIsDisplayed()
     }
 }

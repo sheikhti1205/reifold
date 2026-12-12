@@ -4,6 +4,7 @@ import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.dao.ProjectDao
 import dev.reifold.app.data.local.dao.TaskDao
 import dev.reifold.app.data.local.entity.ProjectStatusEntity
+import dev.reifold.app.data.model.StatusPosition
 import java.time.Clock
 import java.util.UUID
 
@@ -27,24 +28,31 @@ class StoreRepair(
                 val statuses = projectDao.statuses(project.id)
                 val missing = buildList {
                     if (statuses.none { it.category == StatusCategory.DONE }) {
+                        // Clamped before the step is added: a store whose last
+                        // position already sits at the limit must still gain a
+                        // column without an addition that wraps.
+                        val donePosition = (statuses.maxOfOrNull { it.sortOrder } ?: -1)
+                            .coerceAtMost(StatusPosition.MAX - 1) + 1
                         add(
                             ProjectStatusEntity(
                                 id = UUID.randomUUID().toString(),
                                 projectId = project.id,
                                 name = doneName,
                                 category = StatusCategory.DONE,
-                                sortOrder = (statuses.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                                sortOrder = donePosition,
                             ),
                         )
                     }
                     if (statuses.none { it.category != StatusCategory.DONE }) {
+                        val openPosition = (statuses.minOfOrNull { it.sortOrder } ?: 0)
+                            .coerceAtLeast(-StatusPosition.MAX + 1) - 1
                         add(
                             ProjectStatusEntity(
                                 id = UUID.randomUUID().toString(),
                                 projectId = project.id,
                                 name = openName,
                                 category = StatusCategory.NOT_STARTED,
-                                sortOrder = (statuses.minOfOrNull { it.sortOrder } ?: 0) - 1,
+                                sortOrder = openPosition,
                             ),
                         )
                     }

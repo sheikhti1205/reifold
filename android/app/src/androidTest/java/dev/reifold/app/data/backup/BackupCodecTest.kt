@@ -543,7 +543,7 @@ class BackupCodecTest {
     }
 
     @Test
-    fun aStatusPositionTooExtremeToRepairIsRefused() {
+    fun aStatusPositionBeyondTheBoardRangeIsRefused() {
         val original = fullBackup()
         val broken = original.copy(
             statuses = original.statuses.map {
@@ -552,6 +552,21 @@ class BackupCodecTest {
         )
 
         assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun aFileWithAnExtremeColumnPositionIsRefusedBeforeItIsRepaired() {
+        val original = fullBackup()
+        val older = original.copy(
+            statuses = original.statuses.map {
+                if (it.id == "status") it.copy(sortOrder = Int.MAX_VALUE) else it
+            },
+        )
+
+        assertEquals(
+            BackupDecode.Invalid(BackupProblem.BrokenReferences),
+            BackupCodec.decode(BackupCodec.encode(older)),
+        )
     }
 
     @Test

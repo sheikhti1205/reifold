@@ -22,6 +22,7 @@ import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.local.entity.TaskTagEntity
 import dev.reifold.app.data.local.entity.WorkspaceEntity
 import dev.reifold.app.data.model.CustomFieldOptions
+import dev.reifold.app.data.model.StatusPosition
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -43,9 +44,6 @@ object BackupCodec {
 
     const val FORMAT = "reifold.backup"
     const val VERSION = 4
-
-    /** Far beyond any board the screens can build, and low enough to add safely. */
-    private const val MAX_STATUS_POSITION = 1_000_000
 
     fun encode(data: BackupData): String = JSONObject()
         .put("format", FORMAT)
@@ -120,6 +118,13 @@ object BackupCodec {
         // The work in that file is still worth restoring, so the project gains
         // the columns it needs and the task forgets an id with nothing behind
         // it. A project with no status at all stays broken.
+        //
+        // A position outside the board's range is refused before the repair adds
+        // to it, so the addition cannot wrap and the repaired file is one this
+        // app can write again.
+        if (restored.statuses.any { it.sortOrder !in -StatusPosition.MAX..StatusPosition.MAX }) {
+            return BackupDecode.Invalid(BackupProblem.BrokenReferences)
+        }
         val withColumns = restored.statuses.toMutableList()
         restored.projects.forEach { project ->
             val own = withColumns.filter { it.projectId == project.id }
@@ -225,7 +230,7 @@ object BackupCodec {
         // Positions are written by the store one step at a time. A file that
         // names an extreme one would make the repair below wrap, so it is refused
         // rather than placed at the opposite end of the board.
-        if (data.statuses.any { it.sortOrder !in -MAX_STATUS_POSITION..MAX_STATUS_POSITION }) {
+        if (data.statuses.any { it.sortOrder !in -StatusPosition.MAX..StatusPosition.MAX }) {
             return BackupProblem.BrokenReferences
         }
         // A project always opens with a status, the screen offers new work only

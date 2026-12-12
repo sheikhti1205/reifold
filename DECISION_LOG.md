@@ -662,3 +662,32 @@ A status refusal now carries the project that produced it, so it opens in that
 project's dialog and not the next one. The banner sits above the scrolling rows
 instead of inside them, so it stays on screen. The delete copy says that archived
 and trashed tasks keep a column in use, which is what the count actually does.
+
+## 2026-12-12: The status rules hold at every door into the store
+
+The column-position limit is now `StatusPosition.MAX` rather than a private
+constant in the backup codec, so the store and the file agree on one number. The
+codec refuses an extreme position before the repair adds to it, instead of
+relying on the validate step that runs after the addition. The project
+repository refuses another column once the last one sits at the limit, so the
+app cannot write a file its own import would reject, and the startup repair
+clamps before it adds so a tampered store still gains its column instead of an
+unreadable position. `BackupRepository.replaceWith` validates the data again,
+which closes the one remaining path into the store that did not check for a
+column of each kind.
+
+Reopening with a status the task's project does not have is refused again
+instead of silently redirecting. A remembered finished column and a remembered
+id with no row still fall back to the project's first open column, which is the
+case the repair exists for, but a status from another project is a caller
+mistake and now says so. Reminders are re-armed before the startup repair runs,
+so a failed repair cannot also leave the day's alarms unarmed.
+
+This round was evidence, not behaviour. The banner test could not fail on the
+old layout because two rows never overflowed the scroll area, so it now fills the
+dialog past 420 dp, scrolls to the last row, and asserts the banner is still on
+screen. `StatusFailureTest` covers the project match in all four cases,
+`ProjectViewModelTest` restores a view that names a deleted column and asserts
+the board keeps its columns and the filter drops the id, and `StoreRepairTest`
+proves a sound store is left byte-identical. The changelog no longer claims the
+workspace sheet keeps a status chip, because that sheet never offers one.

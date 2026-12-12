@@ -147,6 +147,7 @@ class TaskRepository(
     suspend fun reopenTask(taskId: String, startStatusId: String) {
         val task = requireTask(taskId)
         val statuses = projectDao.statuses(task.projectId)
+        require(statuses.any { it.id == startStatusId }) { "Unknown status" }
         val remembered = statuses
             .firstOrNull { it.id == task.previousStatusId }
             ?.takeIf { it.category != StatusCategory.DONE }
