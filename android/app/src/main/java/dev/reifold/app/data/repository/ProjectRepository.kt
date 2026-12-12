@@ -216,11 +216,15 @@ class ProjectRepository(
         category: StatusCategory,
         colour: ProjectColour?,
     ) {
-        // The board writes positions one step apart, and a position above the
-        // range would make the store export a file that cannot be restored.
-        val position = projectDao.maxStatusOrder(projectId)
-        check(position < StatusPosition.MAX) {
-            "This project has reached its status limit"
+        // Positions are a sort key, not data the person set. A file can bring one
+        // outside the band the board writes, so renumber the columns before
+        // adding instead of leaving a project that can never take another one.
+        val statuses = projectDao.statuses(projectId)
+        val ordered = if (statuses.any { it.sortOrder !in 0 until StatusPosition.MAX }) {
+            statuses.mapIndexed { index, status -> status.copy(sortOrder = index) }
+                .also { projectDao.upsertStatuses(it) }
+        } else {
+            statuses
         }
         projectDao.upsertStatus(
             ProjectStatusEntity(
@@ -228,7 +232,7 @@ class ProjectRepository(
                 projectId = projectId,
                 name = validateName(name),
                 category = category,
-                sortOrder = position + 1,
+                sortOrder = (ordered.maxOfOrNull { it.sortOrder } ?: -1) + 1,
                 colour = colour?.name,
             ),
         )

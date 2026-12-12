@@ -555,21 +555,6 @@ class BackupCodecTest {
     }
 
     @Test
-    fun aFileWithAnExtremeColumnPositionIsRefusedBeforeItIsRepaired() {
-        val original = fullBackup()
-        val older = original.copy(
-            statuses = original.statuses.map {
-                if (it.id == "status") it.copy(sortOrder = Int.MAX_VALUE) else it
-            },
-        )
-
-        assertEquals(
-            BackupDecode.Invalid(BackupProblem.BrokenReferences),
-            BackupCodec.decode(BackupCodec.encode(older)),
-        )
-    }
-
-    @Test
     fun propertyNamesThatDifferOnlyBySpaceAreRefused() {
         val original = fullBackup()
         val first = definition(CustomFieldType.TEXT, "Effort")

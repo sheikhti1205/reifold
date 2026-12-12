@@ -9,6 +9,7 @@ import dev.reifold.app.core.model.StatusCategory
 import dev.reifold.app.data.local.ReiFoldDatabase
 import dev.reifold.app.data.local.RoomTransactor
 import dev.reifold.app.data.local.entity.TaskEntity
+import dev.reifold.app.data.model.StatusPosition
 import dev.reifold.app.data.repository.ActivityRecorder
 import dev.reifold.app.data.repository.ProjectRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
@@ -138,6 +139,23 @@ class StoreRepairTest {
 
         assertEquals(statusesBefore, projectRepository.observeStatuses(project.id).first())
         assertEquals(taskBefore, checkNotNull(database.taskDao().find("task-1")))
+    }
+
+    @Test
+    fun aStoreAtTheTopOfTheRangeStillGainsAColumnInsideIt() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        val open = statuses.first { it.category != StatusCategory.DONE }
+        database.projectDao().deleteStatus(done.id)
+        database.projectDao().upsertStatus(open.copy(sortOrder = StatusPosition.MAX))
+
+        repair.repair(openName = "To do", doneName = "Done")
+
+        val repaired = projectRepository.observeStatuses(project.id).first()
+        val added = repaired.single { it.category == StatusCategory.DONE }
+        assertTrue(added.sortOrder in -StatusPosition.MAX..StatusPosition.MAX)
+        assertEquals(StatusPosition.MAX, added.sortOrder)
     }
 
     @Test

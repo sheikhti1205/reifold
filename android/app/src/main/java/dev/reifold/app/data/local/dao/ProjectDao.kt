@@ -92,9 +92,6 @@ interface ProjectDao {
     )
     suspend fun firstOpenStatus(projectId: String): ProjectStatusEntity?
 
-    @Query("SELECT COALESCE(MAX(sortOrder), -1) FROM project_statuses WHERE projectId = :projectId")
-    suspend fun maxStatusOrder(projectId: String): Int
-
     @Upsert
     suspend fun upsertStatus(status: ProjectStatusEntity)
 

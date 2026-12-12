@@ -199,4 +199,25 @@ class BackupRestoreTest {
             clean.taskDao().observeActive().first().map { it.title },
         )
     }
+
+    @Test
+    fun aRestoreThatWouldLeaveAProjectWithoutItsFinishedColumnIsRefused() = runBlocking {
+        val workspace = workspace(clean).ensurePersonalWorkspace()
+        val project = projects(clean).createProject(workspace.id, "Launch")
+        val before = projects(clean).observeStatuses(project.id).first()
+        val text = BackupCodec.encode(backups(clean).snapshot())
+        val valid = (BackupCodec.decode(text) as BackupDecode.Valid).data
+        val invalid = valid.copy(
+            statuses = valid.statuses.filterNot { it.category == StatusCategory.DONE },
+        )
+
+        val thrown = runCatching { backups(clean).replaceWith(invalid) }.exceptionOrNull()
+
+        assertTrue(thrown is IllegalArgumentException)
+        assertEquals(
+            before.map { it.id },
+            projects(clean).observeStatuses(project.id).first().map { it.id },
+        )
+        assertEquals(1, clean.projectDao().observeActive().first().size)
+    }
 }

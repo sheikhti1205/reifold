@@ -245,18 +245,18 @@ class ProjectStatusTest {
     }
 
     @Test
-    fun aProjectAtThePositionLimitRefusesAnotherStatus() = runBlocking<Unit> {
+    fun aColumnAtTheTopOfTheRangeIsRenumberedBeforeAnotherIsAdded() = runBlocking<Unit> {
         val project = projectRepository.createProject(workspaceId, "Launch")
-        val first = projectRepository.observeStatuses(project.id).first().first()
-        database.projectDao().upsertStatuses(
-            listOf(first.copy(sortOrder = StatusPosition.MAX)),
-        )
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        database.projectDao().upsertStatus(done.copy(sortOrder = StatusPosition.MAX))
 
-        assertThrows(IllegalStateException::class.java) {
-            runBlocking {
-                projectRepository.addStatus(project.id, "Waiting", StatusCategory.ACTIVE)
-            }
-        }
+        projectRepository.addStatus(project.id, "Waiting", StatusCategory.ACTIVE)
+
+        val after = projectRepository.observeStatuses(project.id).first()
+        assertEquals(4, after.size)
+        assertEquals("Waiting", after.last().name)
+        assertEquals(listOf(0, 1, 2, 3), after.map { it.sortOrder })
     }
 
     @Test

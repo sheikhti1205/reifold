@@ -20,6 +20,7 @@ import dev.reifold.app.data.repository.TagRepository
 import dev.reifold.app.data.repository.TaskRepository
 import dev.reifold.app.data.repository.WorkspaceRepository
 import dev.reifold.app.reminder.AlarmReminderScheduler
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -116,13 +117,30 @@ class AppContainer(context: Context) {
     fun start() {
         scope.launch {
             workspaceRepository.ensurePersonalWorkspace()
-            // Reminders come first: a failed repair must not leave the alarms of
-            // the day unarmed as well.
-            reminderRepository.reschedulePending()
-            storeRepair.repair(
-                openName = applicationContext.getString(R.string.status_todo),
-                doneName = applicationContext.getString(R.string.status_done),
-            )
+        }
+        // The alarms and the repair run again on the next launch, so each gets
+        // its own launch: one failing must not stop the other, and a failed
+        // alarm re-arm is not worth taking the app down for.
+        scope.launch {
+            housekeeping { reminderRepository.reschedulePending() }
+        }
+        scope.launch {
+            housekeeping {
+                storeRepair.repair(
+                    openName = applicationContext.getString(R.string.status_todo),
+                    doneName = applicationContext.getString(R.string.status_done),
+                )
+            }
+        }
+    }
+
+    private suspend fun housekeeping(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            // Nothing to show: the step runs again on the next launch.
         }
     }
 

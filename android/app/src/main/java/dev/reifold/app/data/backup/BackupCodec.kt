@@ -117,14 +117,9 @@ object BackupCodec {
         // finished task could keep the id of a column that no longer existed.
         // The work in that file is still worth restoring, so the project gains
         // the columns it needs and the task forgets an id with nothing behind
-        // it. A project with no status at all stays broken.
-        //
-        // A position outside the board's range is refused before the repair adds
-        // to it, so the addition cannot wrap and the repaired file is one this
-        // app can write again.
-        if (restored.statuses.any { it.sortOrder !in -StatusPosition.MAX..StatusPosition.MAX }) {
-            return BackupDecode.Invalid(BackupProblem.BrokenReferences)
-        }
+        // it. A project with no status at all stays broken. A position outside
+        // the board's range is refused by `validate` below, whether it came in
+        // the file or leaked into a column this repair adds.
         val withColumns = restored.statuses.toMutableList()
         restored.projects.forEach { project ->
             val own = withColumns.filter { it.projectId == project.id }
