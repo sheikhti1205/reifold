@@ -55,25 +55,35 @@ class StoreRepair(
                         )
                     }
                 }
-                if (missing.isEmpty()) return@forEach
-                val taken = positions.toSet()
-                val clash = missing.any { it.sortOrder in taken } ||
-                    missing.map { it.sortOrder }.toSet().size != missing.size
-                if (clash) {
-                    // A position at the edge leaves no free slot beside it, and
-                    // two columns sharing a position would put the finished one
-                    // wherever its name sorts. Positions are the store's own
-                    // ordering, so renumber and append the missing columns.
-                    val kept = statuses.sortedBy { it.sortOrder }
-                        .mapIndexed { index, status -> status.copy(sortOrder = index) }
-                    projectDao.upsertStatuses(
-                        kept + missing.mapIndexed { index, status ->
-                            status.copy(sortOrder = kept.size + index)
-                        },
-                    )
-                } else {
-                    projectDao.upsertStatuses(missing)
+                // A position at either edge leaves no free slot beside it, two
+                // columns sharing a position put the finished one wherever its
+                // name sorts, and a value outside the band is one the backup
+                // format refuses, so the app would export a file it cannot read
+                // back. Positions are the store's own ordering, so number the
+                // whole project again and append what is missing. That runs even
+                // when nothing is missing, which is what clears out-of-band
+                // values left by an earlier build.
+                val written = positions + missing.map { it.sortOrder }
+                val needsNumbering = written.size != written.distinct().size ||
+                    written.any { it !in -StatusPosition.MAX..StatusPosition.MAX }
+                if (!needsNumbering) {
+                    if (missing.isNotEmpty()) projectDao.upsertStatuses(missing)
+                    return@forEach
                 }
+                val kept = statuses.sortedBy { it.sortOrder }
+                    .mapIndexed { index, status -> status.copy(sortOrder = index) }
+                // A missing column keeps its place on the board: one that takes
+                // work stands before the existing columns, one that finishes it
+                // after them.
+                val front = missing.filter { it.category != StatusCategory.DONE }
+                    .mapIndexed { index, status ->
+                        status.copy(sortOrder = index - missing.size)
+                    }
+                val back = missing.filter { it.category == StatusCategory.DONE }
+                    .mapIndexed { index, status ->
+                        status.copy(sortOrder = kept.size + index)
+                    }
+                projectDao.upsertStatuses(front + kept + back)
             }
             taskDao.forgetDanglingPreviousStatuses(clock.instant())
         }

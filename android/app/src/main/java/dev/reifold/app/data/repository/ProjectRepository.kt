@@ -259,20 +259,25 @@ class ProjectRepository(
 
     /**
      * Moves one status past its neighbour and writes the order the list now shows,
-     * so a swap never leaves two statuses claiming the same place.
+     * so a swap never leaves two statuses claiming the same place. The read and
+     * the write share one transaction: two moves racing on the same project would
+     * otherwise each order the list before the other's write lands, and leave two
+     * columns on one position.
      */
     suspend fun moveStatus(statusId: String, up: Boolean) {
-        val status = requireStatus(statusId)
-        val ordered = projectDao.statuses(status.projectId)
-        val index = ordered.indexOfFirst { it.id == statusId }
-        if (index < 0) return
-        val target = if (up) index - 1 else index + 1
-        if (target !in ordered.indices) return
-        val reordered = ordered.toMutableList().apply { add(target, removeAt(index)) }
-        val changed = reordered.mapIndexedNotNull { position, item ->
-            if (item.sortOrder == position) null else item.copy(sortOrder = position)
+        transactor.inTransaction {
+            val status = requireStatus(statusId)
+            val ordered = projectDao.statuses(status.projectId)
+            val index = ordered.indexOfFirst { it.id == statusId }
+            if (index < 0) return@inTransaction
+            val target = if (up) index - 1 else index + 1
+            if (target !in ordered.indices) return@inTransaction
+            val reordered = ordered.toMutableList().apply { add(target, removeAt(index)) }
+            val changed = reordered.mapIndexedNotNull { position, item ->
+                if (item.sortOrder == position) null else item.copy(sortOrder = position)
+            }
+            if (changed.isNotEmpty()) projectDao.upsertStatuses(changed)
         }
-        if (changed.isNotEmpty()) projectDao.upsertStatuses(changed)
     }
 
     private suspend fun requireStatus(statusId: String): ProjectStatusEntity =

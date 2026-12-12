@@ -702,3 +702,19 @@ refuses a column outside the range, and `ProjectStatusTest` proves a column at
 the limit is renumbered rather than refused, with every column keeping its id,
 label and category. The changelog no longer claims the workspace sheet keeps a
 status chip, because that sheet never offers one.
+
+A confirmation audit found that the repair still left a store whose existing
+column sat outside the range alone, so a project would keep such a column, gain
+the missing one, and be exported as a file the app then refused to open. The
+repair now numbers a project again whenever one of its positions falls outside
+the band or two share a position, whether or not a column is missing; numbering
+moves positions only, so ids, labels and categories stay valid. The codec's own
+repair no longer steps past the edge: where a sound file has no room beside its
+edge, it numbers that project first and then adds the missing column, so the
+repair cannot be the reason a file it was rescuing is refused. A file that
+already names a position outside the range is still refused. `moveStatus` now
+runs in one transaction like every other status write, because two quick moves
+could each order the list before the other's write landed and leave two columns
+on one position. The device check also prints the app's recorded exit reason
+before it retries the restore, so a retry that succeeds still leaves the evidence
+a later failure would need.

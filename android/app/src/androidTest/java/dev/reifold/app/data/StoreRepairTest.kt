@@ -163,7 +163,7 @@ class StoreRepairTest {
     }
 
     @Test
-    fun aStoreBelowTheBottomOfTheRangeGainsAColumnInsideIt() = runBlocking {
+    fun aStoreBelowTheBottomOfTheRangeIsNumberedInsideIt() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()
         val open = statuses.first { it.category != StatusCategory.DONE }
@@ -175,8 +175,44 @@ class StoreRepairTest {
 
         val repaired = projectRepository.observeStatuses(project.id).first()
         val added = repaired.single { it.category == StatusCategory.DONE }
-        assertTrue(added.sortOrder in -StatusPosition.MAX..StatusPosition.MAX)
-        assertEquals(-StatusPosition.MAX + 1, added.sortOrder)
+        assertEquals(listOf(0, 1), repaired.map { it.sortOrder })
+        assertEquals(repaired.last().id, added.id)
+        assertTrue(repaired.all { it.sortOrder in -StatusPosition.MAX..StatusPosition.MAX })
+    }
+
+    @Test
+    fun aStoreWithAColumnOutsideTheBandIsNumberedAgain() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        database.projectDao().upsertStatus(done.copy(sortOrder = -StatusPosition.MAX * 2))
+
+        repair.repair(openName = "To do", doneName = "Done")
+
+        val repaired = projectRepository.observeStatuses(project.id).first()
+        assertEquals(statuses.size, repaired.size)
+        assertEquals((0 until statuses.size).toList(), repaired.map { it.sortOrder })
+        // Numbering moves positions only, so a task's statusId and the column's
+        // label and kind stay as they were.
+        statuses.forEach { before ->
+            val now = repaired.single { it.id == before.id }
+            assertEquals(before.name, now.name)
+            assertEquals(before.category, now.category)
+        }
+    }
+
+    @Test
+    fun twoColumnsOnOnePositionAreNumberedApart() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val doing = statuses.single { it.category == StatusCategory.ACTIVE }
+        database.projectDao().upsertStatus(doing.copy(sortOrder = 0))
+
+        repair.repair(openName = "To do", doneName = "Done")
+
+        val repaired = projectRepository.observeStatuses(project.id).first()
+        assertEquals(statuses.size, repaired.size)
+        assertEquals(repaired.size, repaired.map { it.sortOrder }.distinct().size)
     }
 
     @Test

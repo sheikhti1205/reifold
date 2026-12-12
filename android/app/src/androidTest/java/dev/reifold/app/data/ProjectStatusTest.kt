@@ -268,6 +268,25 @@ class ProjectStatusTest {
     }
 
     @Test
+    fun aRejectedNameLeavesThePositionsAlone() = runBlocking<Unit> {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val done = statuses.single { it.category == StatusCategory.DONE }
+        database.projectDao().upsertStatus(done.copy(sortOrder = StatusPosition.MAX))
+        val before = projectRepository.observeStatuses(project.id).first()
+
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                projectRepository.addStatus(project.id, "   ", StatusCategory.ACTIVE)
+            }
+        }
+
+        // The name is checked before anything is written, so a refused add leaves
+        // the columns exactly where they were.
+        assertEquals(before, projectRepository.observeStatuses(project.id).first())
+    }
+
+    @Test
     fun reopeningWithAStatusTheProjectDoesNotHaveIsRefused() = runBlocking<Unit> {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val other = projectRepository.createProject(workspaceId, "Other")

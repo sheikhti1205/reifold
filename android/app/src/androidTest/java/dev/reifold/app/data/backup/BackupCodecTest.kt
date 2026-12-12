@@ -571,6 +571,32 @@ class BackupCodecTest {
     }
 
     @Test
+    fun aFileWhoseOnlyColumnSitsAtTheBottomGainsOneInsideTheRange() {
+        val original = fullBackup()
+        val onlyDoneAtTheEdge = original.copy(
+            statuses = original.statuses
+                .filter { it.category == StatusCategory.DONE }
+                .map { it.copy(sortOrder = -StatusPosition.MAX) },
+            tasks = original.tasks.map { it.copy(statusId = "done", previousStatusId = null) },
+        )
+
+        val decoded = BackupCodec.decode(BackupCodec.encode(onlyDoneAtTheEdge))
+
+        assertTrue(decoded is BackupDecode.Valid)
+        val projectStatuses = (decoded as BackupDecode.Valid).data.statuses
+            .filter { it.projectId == "project" }
+        assertEquals(2, projectStatuses.size)
+        assertTrue(projectStatuses.any { it.category != StatusCategory.DONE })
+        assertEquals(
+            projectStatuses.size,
+            projectStatuses.map { it.sortOrder }.distinct().size,
+        )
+        assertTrue(
+            projectStatuses.all { it.sortOrder in -StatusPosition.MAX..StatusPosition.MAX },
+        )
+    }
+
+    @Test
     fun propertyNamesThatDifferOnlyBySpaceAreRefused() {
         val original = fullBackup()
         val first = definition(CustomFieldType.TEXT, "Effort")

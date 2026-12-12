@@ -117,29 +117,51 @@ object BackupCodec {
         // finished task could keep the id of a column that no longer existed.
         // The work in that file is still worth restoring, so the project gains
         // the columns it needs and the task forgets an id with nothing behind
-        // it. A project with no status at all stays broken. A position outside
-        // the board's range is refused by `validate` below, whether it came in
-        // the file or leaked into a column this repair adds.
+        // it. A project with no status at all stays broken, and a file that
+        // already names a position outside the board's range is refused rather
+        // than quietly reordered. Where the file itself is sound but has no room
+        // beside its edge for the column this repair adds, the project is
+        // numbered again first, so the repair cannot be the reason the file is
+        // refused.
         val withColumns = restored.statuses.toMutableList()
         restored.projects.forEach { project ->
             val own = withColumns.filter { it.projectId == project.id }
             if (own.isEmpty()) return@forEach
-            if (own.none { it.category == StatusCategory.DONE }) {
+            val needsDone = own.none { it.category == StatusCategory.DONE }
+            val needsOpen = own.none { it.category != StatusCategory.DONE }
+            if (!needsDone && !needsOpen) return@forEach
+            val noRoom = (needsDone && own.maxOf { it.sortOrder } >= StatusPosition.MAX) ||
+                (needsOpen && own.minOf { it.sortOrder } <= -StatusPosition.MAX)
+            val placed = if (noRoom) {
+                own.sortedBy { it.sortOrder }
+                    .mapIndexed { index, status -> status.copy(sortOrder = index) }
+                    .also { numbered ->
+                        for (index in withColumns.indices) {
+                            val replacement = numbered.firstOrNull {
+                                it.id == withColumns[index].id
+                            }
+                            if (replacement != null) withColumns[index] = replacement
+                        }
+                    }
+            } else {
+                own
+            }
+            if (needsDone) {
                 withColumns += ProjectStatusEntity(
                     id = "restored-done-${project.id}",
                     projectId = project.id,
                     name = "Done",
                     category = StatusCategory.DONE,
-                    sortOrder = own.maxOf { it.sortOrder } + 1,
+                    sortOrder = placed.maxOf { it.sortOrder } + 1,
                 )
             }
-            if (own.none { it.category != StatusCategory.DONE }) {
+            if (needsOpen) {
                 withColumns += ProjectStatusEntity(
                     id = "restored-open-${project.id}",
                     projectId = project.id,
                     name = "To do",
                     category = StatusCategory.NOT_STARTED,
-                    sortOrder = own.minOf { it.sortOrder } - 1,
+                    sortOrder = placed.minOf { it.sortOrder } - 1,
                 )
             }
         }

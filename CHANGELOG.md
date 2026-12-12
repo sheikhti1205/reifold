@@ -178,6 +178,13 @@ the browser prototype.
   or when a column position is beyond what the board can hold. Restoring one is
   checked against the same rules before it is written, so a store never opens
   without a column of each kind.
+- A project whose stored column order has left the range the board uses, or has
+  two columns in one place, is numbered again on the next launch, so the app
+  cannot export a file it would then refuse to open. The restore repair numbers
+  such a project before adding the column a file is missing, instead of writing a
+  position past the range.
+- Moving a column up or down is decided and written in one transaction, so two
+  quick moves cannot leave two columns in one place.
 - A status refusal names the project it came from, and the message stays above
   the scrolling list instead of scrolling out of view. The confirmation and
   error copy now say that archived and trashed tasks also keep a status in use,

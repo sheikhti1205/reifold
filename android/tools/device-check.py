@@ -248,6 +248,18 @@ def open_backup():
     raise SystemExit("could not choose the backup file in the restore picker")
 
 
+def last_exit_reason():
+    """The reason the system recorded for the app's last exit, for the log."""
+    try:
+        exits = adb("shell", "dumpsys", "activity", "exit-info", PACKAGE)
+    except SystemExit:
+        return "exit info unavailable"
+    for line in exits.splitlines():
+        if "reason=" in line:
+            return line.strip()
+    return "no exit reason recorded"
+
+
 def restore_backup():
     """Pick the backup and open its confirmation, retrying once if the pick kills the app.
 
@@ -265,6 +277,9 @@ def restore_backup():
         if seen("Restore this backup?", attempts=4):
             print("ok: the restore confirmation", flush=True)
             return
+        # Record why the app went away, so a retry that succeeds still leaves the
+        # evidence a later failure would need.
+        print(f"  the app's last exit: {last_exit_reason()}", flush=True)
         print(
             "the restore dialog did not appear after picking the file; starting again",
             flush=True,
