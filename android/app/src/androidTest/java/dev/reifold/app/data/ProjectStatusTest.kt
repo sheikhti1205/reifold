@@ -245,7 +245,7 @@ class ProjectStatusTest {
     }
 
     @Test
-    fun aProjectAtThePositionLimitRefusesAnotherStatus() = runBlocking {
+    fun aProjectAtThePositionLimitRefusesAnotherStatus() = runBlocking<Unit> {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val first = projectRepository.observeStatuses(project.id).first().first()
         database.projectDao().upsertStatuses(
@@ -260,7 +260,7 @@ class ProjectStatusTest {
     }
 
     @Test
-    fun reopeningWithAStatusTheProjectDoesNotHaveIsRefused() = runBlocking {
+    fun reopeningWithAStatusTheProjectDoesNotHaveIsRefused() = runBlocking<Unit> {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val other = projectRepository.createProject(workspaceId, "Other")
         val tasks = taskRepository()
