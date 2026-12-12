@@ -127,6 +127,16 @@ def expect(text, message, attempts=3):
     raise SystemExit(f"missing {message}: {text!r}")
 
 
+def seen(text, attempts=3):
+    """Whether the text is on screen, without leaving evidence behind when it is not."""
+    for attempt in range(attempts):
+        if find(dump_settled(), text) is not None:
+            return True
+        if attempt < attempts - 1:
+            time.sleep(0.8)
+    return False
+
+
 def expect_revealed(text, message):
     tree = reveal(text)
     if find(tree, text) is None:
@@ -236,6 +246,35 @@ def open_backup():
         choose_downloads()
     capture_failure("the restore picker")
     raise SystemExit("could not choose the backup file in the restore picker")
+
+
+def restore_backup():
+    """Pick the backup and open its confirmation, retrying once if the pick kills the app.
+
+    The emulator has removed the app's task as the document picker returned the
+    file, which leaves the app relaunched on the You screen with no dialog. The
+    restore writes nothing until the confirmation is accepted, so starting again
+    from a fresh launch is safe. A second failure is a real one and is reported.
+    """
+    for attempt in range(2):
+        tap_text("Restore")
+        time.sleep(1.5)
+        if attempt == 0:
+            screenshot("23-restore-picker")
+        open_backup()
+        if seen("Restore this backup?", attempts=4):
+            print("ok: the restore confirmation", flush=True)
+            return
+        print(
+            "the restore dialog did not appear after picking the file; starting again",
+            flush=True,
+        )
+        adb("shell", "am", "force-stop", PACKAGE)
+        time.sleep(1)
+        launch()
+        tap_navigation("You")
+    capture_failure("the restore confirmation")
+    raise SystemExit("missing the restore confirmation: 'Restore this backup?'")
 
 
 def open_task(title, message):
@@ -1268,11 +1307,7 @@ def main():
     tap_navigation("Work")
     expect("No projects yet", "the clean install starts empty")
     tap_navigation("You")
-    tap_text("Restore")
-    time.sleep(1.5)
-    screenshot("23-restore-picker")
-    open_backup()
-    expect("Restore this backup?", "the restore confirmation")
+    restore_backup()
     screenshot("23b-restore-confirm")
     tap_text("Replace and restore")
     expect_revealed(
