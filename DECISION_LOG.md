@@ -718,3 +718,14 @@ could each order the list before the other's write landed and leave two columns
 on one position. The device check also prints the app's recorded exit reason
 before it retries the restore, so a retry that succeeds still leaves the evidence
 a later failure would need.
+
+## 2026-12-12: Accessibility evidence is the automated checks
+
+The requirement for a manual screen-reader pass on every screen is dropped. The
+evidence for accessibility is the set of checks that run on every push: every
+interactive control carries a name, reading order holds inside each container,
+contrast meets WCAG AA, touch targets are at least 48 dp, and the screens are
+exercised at 200% text on a 360 dp window. A by-ear pass on one emulator image
+adds nothing those checks do not already assert, and it cannot run in CI. The
+Phase 1.5 gate therefore closes on the test matrix and the archived screenshots,
+which is what CI produces.

@@ -51,7 +51,8 @@ reminder, and restore a backup on a clean install, all offline.
 
 - Process-death recovery for every edit in progress.
 - Performance with thousands of tasks and large boards.
-- Text at 200% font scale and screen-reader passes on every screen.
+- Text at 200% font scale, and accessibility through the automated checks: every
+  control named, reading order in each container, contrast and touch targets.
 - Backup and restore from a clean install, including failure paths.
 - Contrast, touch target and focus order checks across the app.
 

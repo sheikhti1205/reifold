@@ -180,9 +180,10 @@ the browser prototype.
   without a column of each kind.
 - A project whose stored column order has left the range the board uses, or has
   two columns in one place, is numbered again on the next launch, so the app
-  cannot export a file it would then refuse to open. The restore repair numbers
-  such a project before adding the column a file is missing, instead of writing a
-  position past the range.
+  cannot export a file it would then refuse to open. A file whose columns sit
+  exactly at the edge of that range is numbered before the missing column is
+  added, so the added column stays inside it; a file that names a position beyond
+  the range is still refused.
 - Moving a column up or down is decided and written in one transaction, so two
   quick moves cannot leave two columns in one place.
 - A status refusal names the project it came from, and the message stays above

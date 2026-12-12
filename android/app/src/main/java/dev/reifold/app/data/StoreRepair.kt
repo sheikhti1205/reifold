@@ -12,8 +12,10 @@ import java.util.UUID
  * Carries a database written by an earlier build up to the state the screens
  * require. Such a build could delete a project's last column that takes work or
  * its last column that finishes it, and a finished task could keep the id of a
- * column that was gone. This adds only what is missing and forgets only a
- * reference with nothing behind it; values, order and labels stay as they are.
+ * column that was gone. This adds only what is missing, numbers a project's
+ * columns again when a position has left the band or two share one, and forgets
+ * only a reference with nothing behind it; labels, kinds and ids stay as they
+ * are, so a task's column still resolves.
  */
 class StoreRepair(
     private val projectDao: ProjectDao,

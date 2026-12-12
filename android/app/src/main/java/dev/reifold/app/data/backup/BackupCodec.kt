@@ -127,6 +127,13 @@ object BackupCodec {
         restored.projects.forEach { project ->
             val own = withColumns.filter { it.projectId == project.id }
             if (own.isEmpty()) return@forEach
+            // A position outside the range is refused below, whichever side it
+            // sits on. Numbering here would quietly rescue one direction of a
+            // tampered file while the other was refused, so leave it to the
+            // check that names it.
+            if (own.any { it.sortOrder !in -StatusPosition.MAX..StatusPosition.MAX }) {
+                return@forEach
+            }
             val needsDone = own.none { it.category == StatusCategory.DONE }
             val needsOpen = own.none { it.category != StatusCategory.DONE }
             if (!needsDone && !needsOpen) return@forEach

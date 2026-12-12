@@ -255,7 +255,7 @@ def last_exit_reason():
     except SystemExit:
         return "exit info unavailable"
     for line in exits.splitlines():
-        if "reason=" in line:
+        if line.strip().startswith("reason="):
             return line.strip()
     return "no exit reason recorded"
 

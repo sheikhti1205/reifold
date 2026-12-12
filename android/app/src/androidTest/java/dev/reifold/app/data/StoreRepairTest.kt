@@ -186,6 +186,18 @@ class StoreRepairTest {
         val statuses = projectRepository.observeStatuses(project.id).first()
         val done = statuses.single { it.category == StatusCategory.DONE }
         database.projectDao().upsertStatus(done.copy(sortOrder = -StatusPosition.MAX * 2))
+        database.taskDao().upsert(
+            TaskEntity(
+                id = "task-1",
+                workspaceId = workspaceId,
+                projectId = project.id,
+                statusId = done.id,
+                title = "Ship it",
+                sortKey = 1.0,
+                createdAt = clock.instant(),
+                updatedAt = clock.instant(),
+            ),
+        )
 
         repair.repair(openName = "To do", doneName = "Done")
 
@@ -199,6 +211,7 @@ class StoreRepairTest {
             assertEquals(before.name, now.name)
             assertEquals(before.category, now.category)
         }
+        assertEquals(done.id, checkNotNull(database.taskDao().find("task-1")).statusId)
     }
 
     @Test

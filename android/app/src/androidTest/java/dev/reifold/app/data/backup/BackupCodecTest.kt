@@ -597,6 +597,22 @@ class BackupCodecTest {
     }
 
     @Test
+    fun aFileWhoseOnlyColumnSitsBeyondTheBottomOfTheRangeIsRefused() {
+        val original = fullBackup()
+        val beyondTheEdge = original.copy(
+            statuses = original.statuses
+                .filter { it.category == StatusCategory.DONE }
+                .map { it.copy(sortOrder = -StatusPosition.MAX * 2) },
+            tasks = original.tasks.map { it.copy(statusId = "done", previousStatusId = null) },
+        )
+
+        assertEquals(
+            BackupDecode.Invalid(BackupProblem.BrokenReferences),
+            BackupCodec.decode(BackupCodec.encode(beyondTheEdge)),
+        )
+    }
+
+    @Test
     fun propertyNamesThatDifferOnlyBySpaceAreRefused() {
         val original = fullBackup()
         val first = definition(CustomFieldType.TEXT, "Effort")
