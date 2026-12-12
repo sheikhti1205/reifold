@@ -254,9 +254,17 @@ class ProjectStatusTest {
         projectRepository.addStatus(project.id, "Waiting", StatusCategory.ACTIVE)
 
         val after = projectRepository.observeStatuses(project.id).first()
+        val added = after.last()
         assertEquals(4, after.size)
-        assertEquals("Waiting", after.last().name)
+        assertEquals("Waiting", added.name)
         assertEquals(listOf(0, 1, 2, 3), after.map { it.sortOrder })
+        // Renumbering moves positions only: every column keeps its id, its label
+        // and the kind of work it takes, so a task's statusId stays valid.
+        statuses.forEach { before ->
+            val now = after.single { it.id == before.id }
+            assertEquals(before.name, now.name)
+            assertEquals(before.category, now.category)
+        }
     }
 
     @Test

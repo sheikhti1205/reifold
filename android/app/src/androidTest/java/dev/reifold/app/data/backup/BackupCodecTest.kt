@@ -23,6 +23,7 @@ import dev.reifold.app.data.local.entity.TaskEntity
 import dev.reifold.app.data.local.entity.TaskTagEntity
 import dev.reifold.app.data.local.entity.WorkspaceEntity
 import dev.reifold.app.data.model.CustomFieldOptions
+import dev.reifold.app.data.model.StatusPosition
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -552,6 +553,21 @@ class BackupCodecTest {
         )
 
         assertEquals(BackupProblem.BrokenReferences, BackupCodec.validate(broken))
+    }
+
+    @Test
+    fun aFileWhoseColumnSitsOutsideTheRangeIsRefusedWhenItIsDecoded() {
+        val original = fullBackup()
+        val older = original.copy(
+            statuses = original.statuses.map {
+                if (it.id == "done") it.copy(sortOrder = StatusPosition.MAX + 1) else it
+            },
+        )
+
+        assertEquals(
+            BackupDecode.Invalid(BackupProblem.BrokenReferences),
+            BackupCodec.decode(BackupCodec.encode(older)),
+        )
     }
 
     @Test

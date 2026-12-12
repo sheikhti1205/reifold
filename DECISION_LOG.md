@@ -668,21 +668,26 @@ and trashed tasks keep a column in use, which is what the count actually does.
 The column-position limit is now `StatusPosition.MAX` rather than a private
 constant in the backup codec, so the store and the file agree on one number.
 Import refuses a position outside the range, whether it arrived in the file or in
-a column the repair added, and adding a column renumbers the project when a file
-has left one outside the band the board writes, so the screen cannot reach a
-state where Add status always fails. The startup repair clamps before it adds, so
-a tampered store still gains its column instead of an unreadable position.
-`BackupRepository.replaceWith` validates the data again, which closes the one
-remaining path into the store that did not check for a column of each kind.
+a column the repair computed. The startup repair clamps at both ends before it
+steps, and when the edge leaves no free slot it renumbers the project and appends
+the missing columns, so a finished column never shares a position with an open
+one and the file this app writes is always one it can read back. Adding a column
+renumbers a project whose file left a position outside the band the board writes,
+so the screen cannot reach a state where Add status always fails; the read,
+renumber and append share one transaction so two additions cannot pick the same
+slot. `BackupRepository.replaceWith` validates the data again, which closes the
+one remaining path into the store that did not check for a column of each kind.
 
 Reopening with a status the task's project does not have is refused again
 instead of silently redirecting. A remembered finished column and a remembered
 id with no row still fall back to the project's first open column, which is the
 case the repair exists for, but a status from another project is a caller
 mistake and now says so. The workspace creation, the alarm re-arm and the store
-repair each get their own launch, so one failing cannot cancel the other two;
-the latter two also run again on the next launch, which is why their failure is
-not shown.
+repair each get their own launch and their own guard, so one failing cannot take
+the process or the other two down with it. All three run again on the next
+launch, which is why none of them shows a message; the failure is written to
+logcat under the `ReiFold` tag so a store that keeps failing the repair is still
+visible in a bug report.
 
 The rest of the round is evidence for behaviour that was already there. The
 banner test could not fail on the old layout because two rows never overflowed
@@ -690,8 +695,10 @@ the scroll area, so it now fills the dialog past 420 dp, scrolls to the last row
 and asserts the banner is still on screen. `StatusFailureTest` covers the project
 match in all four cases, and `ProjectViewModelTest` saves a filter over a column,
 deletes the column, and asserts the board keeps its columns and the filter drops
-the id. `StoreRepairTest` now covers both the sound store and a store whose last
-position sits at the limit, `BackupRestoreTest` proves a refused restore leaves
-the rows alone, and `ProjectStatusTest` proves a column at the limit is
-renumbered rather than refused. The changelog no longer claims the workspace
-sheet keeps a status chip, because that sheet never offers one.
+the id. `StoreRepairTest` now covers a sound store, a store whose last position
+sits at the top of the range and one below the bottom, `BackupRestoreTest` proves
+a refused restore leaves the rows alone, `BackupCodecTest` proves a decode
+refuses a column outside the range, and `ProjectStatusTest` proves a column at
+the limit is renumbered rather than refused, with every column keeping its id,
+label and category. The changelog no longer claims the workspace sheet keeps a
+status chip, because that sheet never offers one.

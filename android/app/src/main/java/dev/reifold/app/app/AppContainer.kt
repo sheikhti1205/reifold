@@ -1,6 +1,7 @@
 package dev.reifold.app.app
 
 import android.content.Context
+import android.util.Log
 import dev.reifold.app.R
 import dev.reifold.app.core.model.DefaultStatus
 import dev.reifold.app.core.model.StatusCategory
@@ -33,9 +34,12 @@ import kotlinx.coroutines.launch
  */
 class AppContainer(context: Context) {
 
+    private companion object {
+        const val TAG = "ReiFold"
+    }
+
     private val applicationContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     private val database = ReiFoldDatabase.build(applicationContext)
     private val transactor = RoomTransactor(database)
     private val activityRecorder = ActivityRecorder(
@@ -115,17 +119,17 @@ class AppContainer(context: Context) {
 
     /** Creates the personal workspace before any screen asks for its projects. */
     fun start() {
+        // Each step gets its own launch and its own guard: a failing workspace
+        // creation, alarm re-arm or repair must not take the process or the other
+        // two down with it.
         scope.launch {
-            workspaceRepository.ensurePersonalWorkspace()
-        }
-        // The alarms and the repair run again on the next launch, so each gets
-        // its own launch: one failing must not stop the other, and a failed
-        // alarm re-arm is not worth taking the app down for.
-        scope.launch {
-            housekeeping { reminderRepository.reschedulePending() }
+            housekeeping("workspace") { workspaceRepository.ensurePersonalWorkspace() }
         }
         scope.launch {
-            housekeeping {
+            housekeeping("reminders") { reminderRepository.reschedulePending() }
+        }
+        scope.launch {
+            housekeeping("store repair") {
                 storeRepair.repair(
                     openName = applicationContext.getString(R.string.status_todo),
                     doneName = applicationContext.getString(R.string.status_done),
@@ -134,13 +138,16 @@ class AppContainer(context: Context) {
         }
     }
 
-    private suspend fun housekeeping(block: suspend () -> Unit) {
+    private suspend fun housekeeping(step: String, block: suspend () -> Unit) {
         try {
             block()
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            // Nothing to show: the step runs again on the next launch.
+            // Nothing to show: the step runs again on the next launch. The log
+            // line is the only trace, so a store that keeps failing the repair
+            // is at least visible in a bug report.
+            Log.w(TAG, "Startup step failed: $step", error)
         }
     }
 

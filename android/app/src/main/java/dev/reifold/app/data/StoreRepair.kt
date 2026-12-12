@@ -26,40 +26,69 @@ class StoreRepair(
         transactor.inTransaction {
             projectDao.all().forEach { project ->
                 val statuses = projectDao.statuses(project.id)
+                val positions = statuses.map { it.sortOrder }
                 val missing = buildList {
                     if (statuses.none { it.category == StatusCategory.DONE }) {
-                        // Clamped before the step is added: a store whose last
-                        // position already sits at the limit must still gain a
-                        // column without an addition that wraps.
-                        val donePosition = (statuses.maxOfOrNull { it.sortOrder } ?: -1)
-                            .coerceAtMost(StatusPosition.MAX - 1) + 1
+                        // Clamped at both ends: a tampered position at either
+                        // extreme still produces one inside the band the file
+                        // format accepts, instead of a step that wraps or lands
+                        // outside it.
                         add(
-                            ProjectStatusEntity(
-                                id = UUID.randomUUID().toString(),
+                            newStatus(
                                 projectId = project.id,
                                 name = doneName,
                                 category = StatusCategory.DONE,
-                                sortOrder = donePosition,
+                                position = (positions.maxOrNull() ?: -1)
+                                    .coerceIn(-StatusPosition.MAX, StatusPosition.MAX - 1) + 1,
                             ),
                         )
                     }
                     if (statuses.none { it.category != StatusCategory.DONE }) {
-                        val openPosition = (statuses.minOfOrNull { it.sortOrder } ?: 0)
-                            .coerceAtLeast(-StatusPosition.MAX + 1) - 1
                         add(
-                            ProjectStatusEntity(
-                                id = UUID.randomUUID().toString(),
+                            newStatus(
                                 projectId = project.id,
                                 name = openName,
                                 category = StatusCategory.NOT_STARTED,
-                                sortOrder = openPosition,
+                                position = (positions.minOrNull() ?: 0)
+                                    .coerceIn(-StatusPosition.MAX + 1, StatusPosition.MAX) - 1,
                             ),
                         )
                     }
                 }
-                if (missing.isNotEmpty()) projectDao.upsertStatuses(missing)
+                if (missing.isEmpty()) return@forEach
+                val taken = positions.toSet()
+                val clash = missing.any { it.sortOrder in taken } ||
+                    missing.map { it.sortOrder }.toSet().size != missing.size
+                if (clash) {
+                    // A position at the edge leaves no free slot beside it, and
+                    // two columns sharing a position would put the finished one
+                    // wherever its name sorts. Positions are the store's own
+                    // ordering, so renumber and append the missing columns.
+                    val kept = statuses.sortedBy { it.sortOrder }
+                        .mapIndexed { index, status -> status.copy(sortOrder = index) }
+                    projectDao.upsertStatuses(
+                        kept + missing.mapIndexed { index, status ->
+                            status.copy(sortOrder = kept.size + index)
+                        },
+                    )
+                } else {
+                    projectDao.upsertStatuses(missing)
+                }
             }
             taskDao.forgetDanglingPreviousStatuses(clock.instant())
         }
     }
+
+    private fun newStatus(
+        projectId: String,
+        name: String,
+        category: StatusCategory,
+        position: Int,
+    ) = ProjectStatusEntity(
+        id = UUID.randomUUID().toString(),
+        projectId = projectId,
+        name = name,
+        category = category,
+        sortOrder = position,
+    )
 }

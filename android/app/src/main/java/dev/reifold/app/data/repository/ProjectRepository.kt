@@ -219,23 +219,29 @@ class ProjectRepository(
         // Positions are a sort key, not data the person set. A file can bring one
         // outside the band the board writes, so renumber the columns before
         // adding instead of leaving a project that can never take another one.
-        val statuses = projectDao.statuses(projectId)
-        val ordered = if (statuses.any { it.sortOrder !in 0 until StatusPosition.MAX }) {
-            statuses.mapIndexed { index, status -> status.copy(sortOrder = index) }
-                .also { projectDao.upsertStatuses(it) }
-        } else {
-            statuses
+        // The name is checked first so a rejected one cannot renumber anything,
+        // and the read and the write share a transaction so two adds cannot pick
+        // the same position or overwrite each other's renumber.
+        val cleanName = validateName(name)
+        transactor.inTransaction {
+            val statuses = projectDao.statuses(projectId)
+            val ordered = if (statuses.any { it.sortOrder !in 0 until StatusPosition.MAX }) {
+                statuses.mapIndexed { index, status -> status.copy(sortOrder = index) }
+                    .also { projectDao.upsertStatuses(it) }
+            } else {
+                statuses
+            }
+            projectDao.upsertStatus(
+                ProjectStatusEntity(
+                    id = UUID.randomUUID().toString(),
+                    projectId = projectId,
+                    name = cleanName,
+                    category = category,
+                    sortOrder = (ordered.maxOfOrNull { it.sortOrder } ?: -1) + 1,
+                    colour = colour?.name,
+                ),
+            )
         }
-        projectDao.upsertStatus(
-            ProjectStatusEntity(
-                id = UUID.randomUUID().toString(),
-                projectId = projectId,
-                name = validateName(name),
-                category = category,
-                sortOrder = (ordered.maxOfOrNull { it.sortOrder } ?: -1) + 1,
-                colour = colour?.name,
-            ),
-        )
     }
 
     /**

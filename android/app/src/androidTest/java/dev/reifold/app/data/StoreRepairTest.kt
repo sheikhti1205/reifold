@@ -142,7 +142,7 @@ class StoreRepairTest {
     }
 
     @Test
-    fun aStoreAtTheTopOfTheRangeStillGainsAColumnInsideIt() = runBlocking {
+    fun aStoreAtTheTopOfTheRangeGainsAColumnAfterRenumbering() = runBlocking {
         val project = projectRepository.createProject(workspaceId, "Launch")
         val statuses = projectRepository.observeStatuses(project.id).first()
         val done = statuses.single { it.category == StatusCategory.DONE }
@@ -154,8 +154,29 @@ class StoreRepairTest {
 
         val repaired = projectRepository.observeStatuses(project.id).first()
         val added = repaired.single { it.category == StatusCategory.DONE }
+        assertEquals(
+            repaired.map { it.sortOrder }.distinct(),
+            repaired.map { it.sortOrder },
+        )
         assertTrue(added.sortOrder in -StatusPosition.MAX..StatusPosition.MAX)
-        assertEquals(StatusPosition.MAX, added.sortOrder)
+        assertEquals(repaired.last().id, added.id)
+    }
+
+    @Test
+    fun aStoreBelowTheBottomOfTheRangeGainsAColumnInsideIt() = runBlocking {
+        val project = projectRepository.createProject(workspaceId, "Launch")
+        val statuses = projectRepository.observeStatuses(project.id).first()
+        val open = statuses.first { it.category != StatusCategory.DONE }
+        statuses.filter { it.id != open.id }
+            .forEach { database.projectDao().deleteStatus(it.id) }
+        database.projectDao().upsertStatus(open.copy(sortOrder = -StatusPosition.MAX * 2))
+
+        repair.repair(openName = "To do", doneName = "Done")
+
+        val repaired = projectRepository.observeStatuses(project.id).first()
+        val added = repaired.single { it.category == StatusCategory.DONE }
+        assertTrue(added.sortOrder in -StatusPosition.MAX..StatusPosition.MAX)
+        assertEquals(-StatusPosition.MAX + 1, added.sortOrder)
     }
 
     @Test
